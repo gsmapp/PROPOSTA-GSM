@@ -189,6 +189,23 @@
   .status-off { background: #fee2e2; color: #991b1b; }
   .status-on { background: #dcfce7; color: #166534; }
 
+  .sync-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    background: #1e293b;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+  }
+  .sync-badge.pending { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+  .sync-badge.syncing { background: #dbeafe; color: #1e40af; border-color: #3b82f6; }
+  .sync-badge.synced { background: #dcfce7; color: #166534; border-color: #22c55e; }
+  .sync-badge.error { background: #fee2e2; color: #991b1b; border-color: #ef4444; }
+
   .custom-field-row {
     background: #fff;
     border: 1px dashed #cbd5e1;
@@ -1173,7 +1190,7 @@
           <button class="btn btn-primary btn-sm" onclick="saveSupabaseConfig()">Salvar Chaves</button>
           <button class="btn btn-sm" onclick="toggleKeyVisibility()">Mostrar/Ocultar Chave</button>
         </div>
-        <div class="help-text">As chaves ficam salvas apenas no navegador local (localStorage).</div>
+        <div class="help-text">Apenas as chaves e a sessão ficam no navegador; não há salvamento automático local de rascunho.</div>
       </div>
 
       <div class="group">
@@ -1204,8 +1221,11 @@
 
       <div class="group">
         <h3 class="group-title">Sincronização na Nuvem</h3>
+        <div class="help-text" style="margin-bottom:8px;">
+          Sincroniza automaticamente <b>5s após a última digitação</b> quando conectado.
+        </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-          <button class="btn btn-success btn-sm" onclick="sbSaveProposal()">Salvar Proposta na Nuvem</button>
+          <button class="btn btn-success btn-sm" onclick="sbSaveProposal(false)">Sincronizar Agora</button>
           <button class="btn btn-primary btn-sm" onclick="sbListProposals()">Atualizar Lista</button>
         </div>
         <div id="sb-cloud-list">
@@ -1225,7 +1245,8 @@
         <span id="zoom-label">90%</span>
         <button class="btn btn-sm" onclick="setZoom(zoom + 0.1)">+</button>
       </div>
-      <div style="display:flex;align-items:center;gap:12px;">
+      <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+        <span id="top-sync-status" class="sync-badge">Supabase: aguardando edição</span>
         <label class="inline-check" style="color:#fff;margin:0">
           <input type="checkbox" id="toggle-guides" onchange="toggleGuides(this.checked)"> Mostrar guias de margem
         </label>
@@ -1241,15 +1262,19 @@
 <div id="measure-container"></div>
 
 <script>
-const STORAGE_KEY = 'gsm_proposta_v1';
 const TEMPLATES_KEY = 'gsm_proposta_templates_v1';
 const SB_CFG_KEY = 'gsm_supabase_cfg_v1';
 const SB_SESSION_KEY = 'gsm_supabase_session_v1';
+const AUTOSYNC_DELAY_MS = 5000;
 
 let zoom = 0.9;
 let showGuides = false;
 let dragSectionIndex = null;
 let currentCloudId = null;
+let autoSyncTimer = null;
+let autoSyncCountdownInterval = null;
+let autoSyncTargetTime = 0;
+let isSavingCloud = false;
 
 function defaultPartyExtraFields() {
   return [
@@ -1514,17 +1539,52 @@ function normalizeState(raw) {
   return merged;
 }
 
-let state = loadState();
+let state = defaultData();
 
-function loadState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return normalizeState(JSON.parse(raw));
-  } catch (e) {}
-  return defaultData();
+/* NOTIFICA EDIÇÃO: APENAS AGENDA SINCRONIZAÇÃO 5s APÓS A ÚLTIMA DIGITAÇÃO */
+function onUserEdit() {
+  scheduleAutoSync();
 }
-function saveState() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+
+function setTopSyncBadge(mode, text) {
+  const el = document.getElementById('top-sync-status');
+  if (!el) return;
+  el.className = `sync-badge ${mode || ''}`;
+  el.textContent = text;
+}
+
+function scheduleAutoSync() {
+  if (autoSyncTimer) clearTimeout(autoSyncTimer);
+  if (autoSyncCountdownInterval) clearInterval(autoSyncCountdownInterval);
+
+  autoSyncTargetTime = Date.now() + AUTOSYNC_DELAY_MS;
+  setTopSyncBadge('pending', 'Supabase: editando (sincroniza em 5s)...');
+
+  autoSyncCountdownInterval = setInterval(() => {
+    const rem = Math.max(0, Math.ceil((autoSyncTargetTime - Date.now()) / 1000));
+    if (rem > 0 && !isSavingCloud) {
+      setTopSyncBadge('pending', `Supabase: sincroniza em ${rem}s...`);
+    }
+    if (rem <= 0) {
+      clearInterval(autoSyncCountdownInterval);
+      autoSyncCountdownInterval = null;
+    }
+  }, 250);
+
+  autoSyncTimer = setTimeout(async () => {
+    autoSyncTimer = null;
+    if (autoSyncCountdownInterval) {
+      clearInterval(autoSyncCountdownInterval);
+      autoSyncCountdownInterval = null;
+    }
+    const cfg = getSbConfig();
+    const session = getSbSession();
+    if (!cfg.url || !cfg.key || !session?.access_token) {
+      setTopSyncBadge('', 'Supabase: desconectado (não sincronizado)');
+      return;
+    }
+    await sbSaveProposal(true);
+  }, AUTOSYNC_DELAY_MS);
 }
 
 /* CAMPOS EDITÁVEIS DO EMPREENDIMENTO / PARTES */
@@ -1535,11 +1595,11 @@ function renderPartyExtraFields() {
     <div class="custom-field-row">
       <div class="custom-field-top">
         <input type="text" class="custom-field-label-input" value="${escapeHtml(f.label)}" placeholder="Nome do campo"
-          oninput="state.parties.extraFields[${idx}].label=this.value;saveState();render();">
+          oninput="state.parties.extraFields[${idx}].label=this.value;onUserEdit();render();">
         <button type="button" class="btn btn-sm btn-danger" onclick="removePartyField(${idx})" title="Remover campo">×</button>
       </div>
       <input type="text" value="${escapeHtml(f.value)}" placeholder="Valor do campo"
-        oninput="state.parties.extraFields[${idx}].value=this.value;saveState();render();">
+        oninput="state.parties.extraFields[${idx}].value=this.value;onUserEdit();render();">
     </div>
   `).join('');
 }
@@ -1547,14 +1607,14 @@ function renderPartyExtraFields() {
 function addPartyField() {
   if (!Array.isArray(state.parties.extraFields)) state.parties.extraFields = [];
   state.parties.extraFields.push({ label: 'Novo Campo', value: '' });
-  saveState();
+  onUserEdit();
   renderPartyExtraFields();
   render();
 }
 
 function removePartyField(idx) {
   state.parties.extraFields.splice(idx, 1);
-  saveState();
+  onUserEdit();
   renderPartyExtraFields();
   render();
 }
@@ -1574,7 +1634,7 @@ function setByPath(obj, path, val) {
 }
 function clearProp(path) {
   setByPath(state, path, '');
-  saveState();
+  onUserEdit();
   render();
 }
 
@@ -1587,7 +1647,7 @@ function maskCNPJ(el) {
        .replace(/(\d{4})(\d)/, '$1-$2');
   el.value = v;
   setByPath(state, el.dataset.bind, v);
-  saveState();
+  onUserEdit();
   render();
 }
 function maskCEP(el) {
@@ -1595,7 +1655,7 @@ function maskCEP(el) {
   v = v.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2-$3');
   el.value = v;
   setByPath(state, el.dataset.bind, v);
-  saveState();
+  onUserEdit();
   render();
 }
 function maskPhone(el) {
@@ -1604,7 +1664,7 @@ function maskPhone(el) {
   else if (v.length >= 10) v = v.replace(/^(\d{2})(\d{4})(\d{4})/, '$1 $2-$3');
   el.value = v;
   setByPath(state, el.dataset.bind, v);
-  saveState();
+  onUserEdit();
   render();
 }
 
@@ -1686,7 +1746,7 @@ function attachBindings() {
     const handler = () => {
       let val = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? parseFloat(el.value) || 0 : el.value);
       setByPath(state, el.dataset.bind, val);
-      saveState();
+      onUserEdit();
       render();
     };
     el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', handler);
@@ -1699,7 +1759,7 @@ function uploadImage(event, path) {
   const reader = new FileReader();
   reader.onload = e => {
     setByPath(state, path, e.target.result);
-    saveState();
+    onUserEdit();
     render();
   };
   reader.readAsDataURL(file);
@@ -1718,13 +1778,13 @@ function renderInstallmentsEditor() {
     html += `
       <div class="block-item" style="display:grid;grid-template-columns:68px 1fr auto;gap:6px;align-items:center;">
         <input type="number" min="0" max="100" step="0.5" value="${it.pct}"
-          oninput="state.installments[${idx}].pct=parseFloat(this.value)||0;saveState();renderInstallmentsValidation();render();">
+          oninput="state.installments[${idx}].pct=parseFloat(this.value)||0;onUserEdit();renderInstallmentsValidation();render();">
         <div>
           <input type="text" value="${escapeHtml(it.desc)}" style="width:100%"
-            oninput="state.installments[${idx}].desc=this.value;saveState();render();">
+            oninput="state.installments[${idx}].desc=this.value;onUserEdit();render();">
           <div class="help-text">${formatBRL(val)}</div>
         </div>
-        <button class="btn btn-sm btn-danger" onclick="state.installments.splice(${idx},1);saveState();renderInstallmentsEditor();render();">×</button>
+        <button class="btn btn-sm btn-danger" onclick="state.installments.splice(${idx},1);onUserEdit();renderInstallmentsEditor();render();">×</button>
       </div>`;
   });
   wrap.innerHTML = html;
@@ -1745,7 +1805,7 @@ function renderInstallmentsValidation() {
 
 function addInstallment() {
   state.installments.push({ pct: 0, desc: 'descrição da parcela;' });
-  saveState();
+  onUserEdit();
   renderInstallmentsEditor();
   render();
 }
@@ -1765,7 +1825,7 @@ function renderSectionsEditor() {
       const moved = state.sections.splice(dragSectionIndex, 1)[0];
       state.sections.splice(sIdx, 0, moved);
       dragSectionIndex = null;
-      saveState();
+      onUserEdit();
       renderSectionsEditor();
       render();
     };
@@ -1775,7 +1835,7 @@ function renderSectionsEditor() {
     head.innerHTML = `
       <span title="Arrastar para reordenar" style="cursor:grab;color:#64748b">☰</span>
       <span style="font-size:11px;font-weight:700;color:#0b4f8c">${sIdx + 1}.</span>
-      <input type="text" value="${escapeHtml(sec.title)}" oninput="state.sections[${sIdx}].title=this.value;saveState();render();">
+      <input type="text" value="${escapeHtml(sec.title)}" oninput="state.sections[${sIdx}].title=this.value;onUserEdit();render();">
       <button class="btn btn-sm" onclick="moveSection(${sIdx},-1)" title="Subir">↑</button>
       <button class="btn btn-sm" onclick="moveSection(${sIdx},1)" title="Descer">↓</button>
       <button class="btn btn-sm btn-danger" onclick="removeSection(${sIdx})" title="Remover">×</button>
@@ -1803,20 +1863,20 @@ function renderSectionsEditor() {
             <button type="button" onclick="wrapTag(${sIdx},${bIdx},'u')"><u>U</u></button>
           </div>
           <textarea id="ta-${sIdx}-${bIdx}" style="width:100%;min-height:${blk.type==='subtitle'?'34px':'54px'}"
-            oninput="state.sections[${sIdx}].blocks[${bIdx}].text=this.value;saveState();render();">${escapeHtml(blk.text)}</textarea>`;
+            oninput="state.sections[${sIdx}].blocks[${bIdx}].text=this.value;onUserEdit();render();">${escapeHtml(blk.text)}</textarea>`;
       } else if (blk.type === 'ul' || blk.type === 'ol') {
         contentHtml = blk.items.map((item, iIdx) => `
           <div style="display:flex;gap:4px;margin-bottom:3px">
             <input type="text" value="${escapeHtml(item)}" style="flex:1;padding:3px 6px;font-size:12px"
-              oninput="state.sections[${sIdx}].blocks[${bIdx}].items[${iIdx}]=this.value;saveState();render();">
-            <button class="btn btn-sm btn-danger" onclick="state.sections[${sIdx}].blocks[${bIdx}].items.splice(${iIdx},1);saveState();renderSectionsEditor();render();">×</button>
+              oninput="state.sections[${sIdx}].blocks[${bIdx}].items[${iIdx}]=this.value;onUserEdit();render();">
+            <button class="btn btn-sm btn-danger" onclick="state.sections[${sIdx}].blocks[${bIdx}].items.splice(${iIdx},1);onUserEdit();renderSectionsEditor();render();">×</button>
           </div>`).join('') +
-          `<button class="btn btn-sm" onclick="state.sections[${sIdx}].blocks[${bIdx}].items.push('Novo item');saveState();renderSectionsEditor();render();">+ Item</button>`;
+          `<button class="btn btn-sm" onclick="state.sections[${sIdx}].blocks[${bIdx}].items.push('Novo item');onUserEdit();renderSectionsEditor();render();">+ Item</button>`;
       } else if (blk.type === 'table') {
         const rows = blk.rows || [['Coluna 1', 'Coluna 2'], ['Valor 1', 'Valor 2']];
         contentHtml = `<table style="width:100%;border-collapse:collapse;margin-bottom:4px">`;
         rows.forEach((r, rIdx) => {
-          contentHtml += `<tr>${r.map((cell, cIdx) => `<td><input type="text" value="${escapeHtml(cell)}" style="width:100%;font-size:11px;padding:2px" oninput="state.sections[${sIdx}].blocks[${bIdx}].rows[${rIdx}][${cIdx}]=this.value;saveState();render();"></td>`).join('')}</tr>`;
+          contentHtml += `<tr>${r.map((cell, cIdx) => `<td><input type="text" value="${escapeHtml(cell)}" style="width:100%;font-size:11px;padding:2px" oninput="state.sections[${sIdx}].blocks[${bIdx}].rows[${rIdx}][${cIdx}]=this.value;onUserEdit();render();"></td>`).join('')}</tr>`;
         });
         contentHtml += `</table>
           <button class="btn btn-sm" onclick="addTableRow(${sIdx},${bIdx})">+ Linha</button>
@@ -1833,7 +1893,7 @@ function renderSectionsEditor() {
           <div class="mini-toolbar">
             <button onclick="moveBlock(${sIdx},${bIdx},-1)">↑</button>
             <button onclick="moveBlock(${sIdx},${bIdx},1)">↓</button>
-            <button onclick="state.sections[${sIdx}].blocks.splice(${bIdx},1);saveState();renderSectionsEditor();render();" style="color:#dc2626">×</button>
+            <button onclick="state.sections[${sIdx}].blocks.splice(${bIdx},1);onUserEdit();renderSectionsEditor();render();" style="color:#dc2626">×</button>
           </div>
         </div>
         ${contentHtml}
@@ -1867,19 +1927,19 @@ function wrapTag(sIdx, bIdx, tag) {
   const next = txt.substring(0, start) + `<${tag}>${sel}</${tag}>` + txt.substring(end);
   ta.value = next;
   state.sections[sIdx].blocks[bIdx].text = next;
-  saveState();
+  onUserEdit();
   render();
 }
 function addSection() {
   state.sections.push({ title: 'NOVA SEÇÃO', blocks: [{ type: 'paragraph', text: 'Digite o conteúdo aqui.' }] });
-  saveState();
+  onUserEdit();
   renderSectionsEditor();
   render();
 }
 function removeSection(idx) {
   if (!confirm('Remover esta seção?')) return;
   state.sections.splice(idx, 1);
-  saveState();
+  onUserEdit();
   renderSectionsEditor();
   render();
 }
@@ -1889,7 +1949,7 @@ function moveSection(idx, dir) {
   const tmp = state.sections[idx];
   state.sections[idx] = state.sections[target];
   state.sections[target] = tmp;
-  saveState();
+  onUserEdit();
   renderSectionsEditor();
   render();
 }
@@ -1900,7 +1960,7 @@ function moveBlock(sIdx, bIdx, dir) {
   const tmp = arr[bIdx];
   arr[bIdx] = arr[target];
   arr[target] = tmp;
-  saveState();
+  onUserEdit();
   renderSectionsEditor();
   render();
 }
@@ -1910,21 +1970,21 @@ function addBlock(sIdx, type) {
   if (type === 'ul' || type === 'ol') blk.items = ['Item 1', 'Item 2'];
   if (type === 'table') blk.rows = [['Descrição', 'Detalhe'], ['Item A', 'Valor A']];
   state.sections[sIdx].blocks.push(blk);
-  saveState();
+  onUserEdit();
   renderSectionsEditor();
   render();
 }
 function addTableRow(sIdx, bIdx) {
   const rows = state.sections[sIdx].blocks[bIdx].rows;
   rows.push(new Array(rows[0].length).fill(''));
-  saveState();
+  onUserEdit();
   renderSectionsEditor();
   render();
 }
 function addTableCol(sIdx, bIdx) {
   const rows = state.sections[sIdx].blocks[bIdx].rows;
   rows.forEach(r => r.push(''));
-  saveState();
+  onUserEdit();
   renderSectionsEditor();
   render();
 }
@@ -2277,7 +2337,7 @@ function duplicateVersion() {
   if (m) state.proposal.version = m[1] + (parseInt(m[2], 10) + 1);
   else state.proposal.version = state.proposal.version + '.1';
   currentCloudId = null;
-  saveState();
+  onUserEdit();
   syncInputsFromState();
   render();
 }
@@ -2290,14 +2350,12 @@ function newProposal() {
   state.proposal.version = 'V1.0';
   state.sections = [{ title: 'APRESENTAÇÃO', blocks: [{ type: 'paragraph', text: 'Descreva aqui a apresentação da proposta.' }] }];
   currentCloudId = null;
-  saveState();
   initUI();
 }
 function resetDefault() {
   if (!confirm('Restaurar o modelo padrão GSM Tecnol / CSATINVEST?')) return;
   state = defaultData();
   currentCloudId = null;
-  saveState();
   initUI();
 }
 
@@ -2321,7 +2379,6 @@ function importJSON(e) {
     try {
       state = normalizeState(JSON.parse(ev.target.result));
       currentCloudId = null;
-      saveState();
       initUI();
       alert('Projeto importado com sucesso!');
     } catch (err) {
@@ -2355,7 +2412,6 @@ function loadTemplate(idx) {
   if (!list[idx]) return;
   state = normalizeState(JSON.parse(JSON.stringify(list[idx].data)));
   currentCloudId = null;
-  saveState();
   initUI();
 }
 function deleteTemplate(idx) {
@@ -2421,11 +2477,15 @@ function updateSbUI() {
     loginBox.style.display = 'none';
     loggedBox.style.display = 'block';
     document.getElementById('sb-user-email').textContent = session.user?.email || 'Colaborador';
+    if (!autoSyncTimer && !isSavingCloud) {
+      setTopSyncBadge('', 'Supabase: conectado');
+    }
   } else {
     status.className = 'status-pill status-off';
     status.textContent = 'Desconectado';
     loginBox.style.display = 'block';
     loggedBox.style.display = 'none';
+    setTopSyncBadge('', 'Supabase: desconectado');
   }
 }
 
@@ -2475,16 +2535,41 @@ async function sbSignUp() {
 }
 
 function sbSignOut() {
+  if (autoSyncTimer) {
+    clearTimeout(autoSyncTimer);
+    autoSyncTimer = null;
+  }
+  if (autoSyncCountdownInterval) {
+    clearInterval(autoSyncCountdownInterval);
+    autoSyncCountdownInterval = null;
+  }
   localStorage.removeItem(SB_SESSION_KEY);
   document.getElementById('sb-cloud-list').innerHTML = '<div class="help-text">Faça login para visualizar e sincronizar propostas na nuvem.</div>';
   sbMsg('Você saiu da sua conta.', false);
   updateSbUI();
 }
 
-async function sbSaveProposal() {
+async function sbSaveProposal(isAuto = false) {
+  if (isSavingCloud) return;
+  if (autoSyncTimer) {
+    clearTimeout(autoSyncTimer);
+    autoSyncTimer = null;
+  }
+  if (autoSyncCountdownInterval) {
+    clearInterval(autoSyncCountdownInterval);
+    autoSyncCountdownInterval = null;
+  }
+
   const cfg = getSbConfig();
   const session = getSbSession();
-  if (!cfg.url || !cfg.key || !session?.access_token) return sbMsg('Faça login no Supabase para salvar.', true);
+  if (!cfg.url || !cfg.key || !session?.access_token) {
+    if (!isAuto) sbMsg('Faça login no Supabase para salvar.', true);
+    setTopSyncBadge('', 'Supabase: desconectado');
+    return;
+  }
+
+  isSavingCloud = true;
+  setTopSyncBadge('syncing', 'Supabase: sincronizando...');
 
   const payload = {
     numero: state.proposal.number || '',
@@ -2516,12 +2601,21 @@ async function sbSaveProposal() {
     });
 
     const data = await res.json();
-    if (!res.ok) return sbMsg(data.message || 'Erro ao salvar na nuvem.', true);
+    if (!res.ok) {
+      sbMsg(data.message || 'Erro ao salvar na nuvem.', true);
+      setTopSyncBadge('error', 'Supabase: erro ao sincronizar');
+      return;
+    }
     if (Array.isArray(data) && data[0]?.id) currentCloudId = data[0].id;
-    sbMsg('Proposta sincronizada na nuvem com sucesso!', false);
+    const hora = new Date().toLocaleTimeString('pt-BR');
+    sbMsg(isAuto ? `Sincronizado às ${hora}.` : 'Proposta sincronizada na nuvem com sucesso!', false);
+    setTopSyncBadge('synced', `Supabase: sincronizado às ${hora}`);
     sbListProposals();
   } catch (e) {
     sbMsg('Erro de conexão ao salvar.', true);
+    setTopSyncBadge('error', 'Supabase: sem conexão');
+  } finally {
+    isSavingCloud = false;
   }
 }
 
@@ -2568,9 +2662,9 @@ function sbLoadProposal(idx) {
   if (!row) return;
   currentCloudId = row.id;
   state = normalizeState(row.dados);
-  saveState();
   initUI();
   sbMsg(`Proposta ${row.numero} ${row.versao} carregada da nuvem.`, false);
+  setTopSyncBadge('synced', 'Supabase: carregado da nuvem');
 }
 
 async function sbDeleteProposal(id) {

@@ -1,0 +1,2611 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gerador de Propostas Técnicas e Comerciais — GSM Tecnol</title>
+<style>
+  :root {
+    --ui-bg: #1e293b;
+    --ui-panel: #ffffff;
+    --ui-border: #cbd5e1;
+    --ui-text: #0f172a;
+    --ui-muted: #64748b;
+    --ui-accent: #0b4f8c;
+    --doc-primary: #0b4f8c;
+    --doc-secondary: #1e88e5;
+    --doc-font: 'Arial', sans-serif;
+    --doc-font-size: 10pt;
+    --doc-line-height: 1.45;
+    --doc-header-h: 30mm;
+    --doc-footer-h: 20mm;
+    --doc-margin-x: 20mm;
+    --doc-gap-y: 5mm;
+    --doc-divider-color: #0b4f8c;
+    --doc-divider-w: 1.5px;
+    --doc-zoom: 1;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    font-family: system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    color: var(--ui-text);
+    background: #e2e8f0;
+  }
+
+  /* LAYOUT DIVIDIDO */
+  .app {
+    display: grid;
+    grid-template-columns: 440px 1fr;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* PAINEL ESQUERDO (EDITOR) */
+  .sidebar {
+    background: var(--ui-panel);
+    border-right: 1px solid var(--ui-border);
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+  .sidebar-header {
+    padding: 12px 14px;
+    background: var(--ui-bg);
+    color: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .sidebar-header h1 {
+    font-size: 15px;
+    margin: 0;
+    font-weight: 700;
+  }
+  .toolbar-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .btn {
+    background: #f1f5f9;
+    color: #0f172a;
+    border: 1px solid #cbd5e1;
+    border-radius: 5px;
+    padding: 5px 9px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.15s;
+  }
+  .btn:hover { background: #e2e8f0; }
+  .btn-primary { background: #0b4f8c; color: #fff; border-color: #0b4f8c; }
+  .btn-primary:hover { background: #083b6a; }
+  .btn-success { background: #15803d; color: #fff; border-color: #15803d; }
+  .btn-success:hover { background: #166534; }
+  .btn-danger { background: #dc2626; color: #fff; border-color: #dc2626; }
+  .btn-danger:hover { background: #b91c1c; }
+  .btn-sm { padding: 3px 7px; font-size: 11px; }
+
+  .tabs {
+    display: flex;
+    background: #f8fafc;
+    border-bottom: 1px solid var(--ui-border);
+    overflow-x: auto;
+  }
+  .tab-btn {
+    flex: 1;
+    min-width: 64px;
+    padding: 9px 5px;
+    border: none;
+    background: transparent;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--ui-muted);
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    white-space: nowrap;
+  }
+  .tab-btn.active {
+    color: var(--ui-accent);
+    border-bottom-color: var(--ui-accent);
+    background: #fff;
+  }
+
+  .tab-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    display: none;
+  }
+  .tab-content.active { display: block; }
+
+  .group {
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 10px 12px;
+    margin-bottom: 12px;
+    background: #f8fafc;
+  }
+  .group-title {
+    font-size: 12px;
+    font-weight: 700;
+    color: #0b4f8c;
+    text-transform: uppercase;
+    margin: 0 0 8px 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .field { margin-bottom: 8px; }
+  .field label {
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #334155;
+    margin-bottom: 3px;
+  }
+  .field input[type="text"],
+  .field input[type="number"],
+  .field input[type="email"],
+  .field input[type="password"],
+  .field input[type="url"],
+  .field input[type="date"],
+  .field select,
+  .field textarea {
+    width: 100%;
+    padding: 6px 8px;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    font-size: 12.5px;
+    font-family: inherit;
+    background: #fff;
+  }
+  .field textarea { min-height: 60px; resize: vertical; }
+  .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .inline-check {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    margin: 4px 0;
+    cursor: pointer;
+  }
+  .help-text { font-size: 11px; color: #64748b; margin-top: 2px; }
+
+  .status-pill {
+    display: inline-block;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .status-off { background: #fee2e2; color: #991b1b; }
+  .status-on { background: #dcfce7; color: #166534; }
+
+  .custom-field-row {
+    background: #fff;
+    border: 1px dashed #cbd5e1;
+    border-radius: 5px;
+    padding: 7px;
+    margin-bottom: 7px;
+  }
+  .custom-field-top {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin-bottom: 5px;
+  }
+  .custom-field-label-input {
+    flex: 1;
+    font-size: 11.5px !important;
+    font-weight: 700 !important;
+    color: #0b4f8c !important;
+    padding: 4px 6px !important;
+  }
+
+  /* SEÇÕES DINÂMICAS */
+  .section-card {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    margin-bottom: 10px;
+    overflow: hidden;
+  }
+  .section-card-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 9px;
+    background: #eff6ff;
+    border-bottom: 1px solid #cbd5e1;
+    cursor: grab;
+  }
+  .section-card-head input {
+    flex: 1;
+    font-weight: 700;
+    font-size: 12.5px;
+    border: 1px solid transparent;
+    background: transparent;
+    padding: 2px 4px;
+  }
+  .section-card-head input:focus {
+    background: #fff;
+    border-color: #93c5fd;
+    outline: none;
+  }
+  .section-card-body { padding: 8px; }
+  .block-item {
+    border: 1px dashed #cbd5e1;
+    border-radius: 5px;
+    padding: 7px;
+    margin-bottom: 7px;
+    background: #f8fafc;
+  }
+  .block-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 5px;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .block-badge {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: #0b4f8c;
+    background: #dbeafe;
+    padding: 2px 6px;
+    border-radius: 3px;
+  }
+  .mini-toolbar { display: flex; gap: 3px; }
+  .mini-toolbar button {
+    font-size: 11px;
+    padding: 1px 5px;
+    border: 1px solid #cbd5e1;
+    background: #fff;
+    border-radius: 3px;
+    cursor: pointer;
+  }
+  .add-block-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  /* PAINEL DIREITO (PRÉ-VISUALIZAÇÃO) */
+  .preview-pane {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    background: #64748b;
+    overflow: hidden;
+  }
+  .preview-toolbar {
+    background: #334155;
+    color: #fff;
+    padding: 8px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    font-size: 12.5px;
+    flex-wrap: wrap;
+  }
+  .preview-toolbar .zoom-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .preview-scroll {
+    flex: 1;
+    overflow: auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+  }
+  .pages-wrapper {
+    transform: scale(var(--doc-zoom));
+    transform-origin: top center;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-items: center;
+  }
+
+  /* PÁGINA A4 */
+  .a4-page {
+    position: relative;
+    width: 210mm;
+    height: 297mm;
+    background: #fff;
+    box-shadow: 0 10px 28px rgba(0,0,0,0.32);
+    overflow: hidden;
+    font-family: var(--doc-font);
+    font-size: var(--doc-font-size);
+    line-height: var(--doc-line-height);
+    color: #111827;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .a4-page.show-guides .a4-body-inner {
+    outline: 1px dashed #ef4444;
+  }
+  .a4-page.show-guides .a4-header {
+    outline: 1px dashed #3b82f6;
+  }
+  .a4-page.show-guides .a4-footer {
+    outline: 1px dashed #10b981;
+  }
+
+  /* MARCA D'ÁGUA */
+  .a4-watermark {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    overflow: hidden;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .wm-single {
+    position: absolute;
+    transform-origin: center center;
+    white-space: nowrap;
+    font-weight: 700;
+    user-select: none;
+  }
+  .wm-tile {
+    position: absolute;
+    inset: -50%;
+    width: 200%;
+    height: 200%;
+    display: flex;
+    flex-wrap: wrap;
+    align-content: space-around;
+    justify-content: space-around;
+    gap: 40px;
+    transform-origin: center center;
+  }
+
+  /* CABEÇALHO */
+  .a4-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: var(--doc-header-h);
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    background: transparent;
+  }
+  .a4-header-inner {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    padding: 0 var(--doc-margin-x);
+    position: relative;
+  }
+  .a4-header-inner.full-bleed { padding: 0; }
+  .a4-header img {
+    max-height: 100%;
+    display: block;
+  }
+  .a4-header-divider {
+    position: absolute;
+    bottom: 0;
+    left: var(--doc-margin-x);
+    right: var(--doc-margin-x);
+    height: 0;
+    border-bottom: var(--doc-divider-w) solid var(--doc-divider-color);
+  }
+  .a4-header-text {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+  .gsm-brand-box {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .gsm-logo-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 6px;
+    background: var(--doc-primary);
+    color: #fff;
+    font-weight: 900;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.5px;
+    flex-shrink: 0;
+  }
+  .gsm-brand-title {
+    font-size: 14pt;
+    font-weight: 800;
+    color: var(--doc-primary);
+    line-height: 1.05;
+  }
+  .gsm-brand-sub {
+    font-size: 7.5pt;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: var(--doc-secondary);
+    text-transform: uppercase;
+  }
+  .a4-header-company-info {
+    text-align: right;
+    font-size: 7.8pt;
+    color: #475569;
+    line-height: 1.3;
+  }
+
+  /* RODAPÉ */
+  .a4-footer {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    height: var(--doc-footer-h);
+    z-index: 2;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .a4-footer-divider {
+    position: absolute;
+    top: 0;
+    left: var(--doc-margin-x);
+    right: var(--doc-margin-x);
+    height: 0;
+    border-top: var(--doc-divider-w) solid var(--doc-divider-color);
+  }
+  .a4-footer-inner {
+    width: 100%;
+    height: 100%;
+    padding: 4px var(--doc-margin-x) 2px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    font-size: 7.8pt;
+    color: #475569;
+    line-height: 1.25;
+  }
+  .a4-footer-inner.full-bleed { padding: 0; }
+  .a4-footer img { max-height: 75%; display: block; }
+  .a4-footer-row {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .a4-page-num {
+    font-weight: 700;
+    color: var(--doc-primary);
+    white-space: nowrap;
+  }
+
+  /* CORPO */
+  .a4-body {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    height: 100%;
+    padding-top: calc(var(--doc-header-h) + var(--doc-gap-y));
+    padding-bottom: calc(var(--doc-footer-h) + var(--doc-gap-y));
+    padding-left: var(--doc-margin-x);
+    padding-right: var(--doc-margin-x);
+  }
+  .a4-body-inner {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+  }
+
+  /* ELEMENTOS DO DOCUMENTO */
+  .doc-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+    margin-bottom: 6px;
+  }
+  .doc-meta-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 8px;
+    font-size: 9.5pt;
+    gap: 12px;
+  }
+  .doc-issue-text {
+    font-weight: 500;
+  }
+  .doc-prop-box {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-left: 4px solid var(--doc-primary);
+    padding: 5px 10px;
+    font-weight: 700;
+    color: var(--doc-primary);
+    font-size: 9.2pt;
+    text-align: right;
+  }
+  .doc-parties-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 10px;
+    font-size: 8.8pt;
+  }
+  .doc-parties-table td {
+    border: 1px solid #cbd5e1;
+    padding: 4px 7px;
+    vertical-align: top;
+  }
+  .doc-parties-table td.lbl {
+    width: 28%;
+    font-weight: 700;
+    background: #f1f5f9;
+    color: var(--doc-primary);
+    text-transform: uppercase;
+    font-size: 8pt;
+  }
+  .doc-title-banner {
+    text-align: center;
+    padding: 8px 10px;
+    margin: 10px 0 12px;
+    border-top: 2px solid var(--doc-primary);
+    border-bottom: 2px solid var(--doc-primary);
+    background: #f8fafc;
+  }
+  .doc-title-banner h2 {
+    margin: 0;
+    font-size: 13pt;
+    color: var(--doc-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+  }
+  .doc-title-banner p {
+    margin: 4px 0 0;
+    font-size: 9.5pt;
+    font-weight: 700;
+    color: var(--doc-secondary);
+    text-transform: uppercase;
+  }
+  .doc-section-title {
+    font-size: 10.6pt;
+    font-weight: 800;
+    color: var(--doc-primary);
+    text-transform: uppercase;
+    border-bottom: 1.5px solid var(--doc-primary);
+    padding-bottom: 2px;
+    margin: 10px 0 5px;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+  .doc-subtitle {
+    font-size: 9.8pt;
+    font-weight: 700;
+    color: #1e293b;
+    margin: 7px 0 3px;
+    break-after: avoid;
+  }
+  .doc-p {
+    margin: 0 0 5px;
+  }
+  .doc-list {
+    margin: 2px 0 6px 0;
+    padding-left: 18px;
+  }
+  .doc-list li {
+    margin-bottom: 2.5px;
+  }
+  .doc-callout {
+    background: #eff6ff;
+    border-left: 3.5px solid var(--doc-secondary);
+    padding: 6px 9px;
+    margin: 5px 0 7px;
+    font-size: 9.2pt;
+  }
+  .doc-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 5px 0 8px;
+    font-size: 8.8pt;
+  }
+  .doc-table th, .doc-table td {
+    border: 1px solid #cbd5e1;
+    padding: 4px 7px;
+    text-align: left;
+  }
+  .doc-table th {
+    background: var(--doc-primary);
+    color: #fff;
+    font-weight: 700;
+  }
+  .doc-commercial-box {
+    border: 1.5px solid var(--doc-primary);
+    border-radius: 4px;
+    padding: 8px 10px;
+    background: #f8fafc;
+    margin: 6px 0;
+  }
+  .doc-commercial-highlight {
+    font-weight: 800;
+    color: var(--doc-primary);
+    font-size: 10.5pt;
+  }
+  .doc-sig-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 24px;
+    margin-top: 18px;
+    padding-top: 8px;
+    align-items: stretch;
+  }
+  .doc-sig-col {
+    text-align: center;
+    font-size: 9pt;
+    line-height: 1.35;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    min-height: 92px;
+  }
+  .doc-sig-top-space {
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+  }
+  .doc-sig-line {
+    border-top: 1px solid #334155;
+    margin: 26px auto 5px;
+    width: 90%;
+  }
+  .doc-sig-img {
+    max-height: 55px;
+    max-width: 160px;
+    display: block;
+    margin: 0 auto -20px;
+  }
+  .doc-body-logo {
+    max-height: 45px;
+    margin-bottom: 6px;
+    display: block;
+  }
+
+  /* ÁREA DE MEDIÇÃO INVISÍVEL */
+  #measure-container {
+    position: fixed;
+    left: -99999px;
+    top: 0;
+    visibility: hidden;
+    pointer-events: none;
+    background: #fff;
+  }
+
+  /* IMPRESSÃO */
+  @page {
+    size: A4;
+    margin: 0;
+  }
+  @media print {
+    html, body {
+      background: #fff !important;
+      height: auto !important;
+      overflow: visible !important;
+    }
+    .app {
+      display: block !important;
+      height: auto !important;
+      overflow: visible !important;
+    }
+    .sidebar, .preview-toolbar, #measure-container {
+      display: none !important;
+    }
+    .preview-pane {
+      display: block !important;
+      height: auto !important;
+      background: #fff !important;
+      overflow: visible !important;
+    }
+    .preview-scroll {
+      padding: 0 !important;
+      display: block !important;
+      overflow: visible !important;
+    }
+    .pages-wrapper {
+      transform: none !important;
+      display: block !important;
+      gap: 0 !important;
+    }
+    .a4-page {
+      box-shadow: none !important;
+      margin: 0 !important;
+      page-break-after: always;
+      break-after: page;
+    }
+    .a4-page:last-child {
+      page-break-after: auto;
+      break-after: auto;
+    }
+    .a4-page.show-guides .a4-body-inner,
+    .a4-page.show-guides .a4-header,
+    .a4-page.show-guides .a4-footer {
+      outline: none !important;
+    }
+
+    /* Troca de posição SOMENTE na impressão entre Nº da Proposta+Versão e Cidade/Data */
+    .doc-meta-top {
+      flex-direction: row-reverse;
+      justify-content: space-between;
+      align-items: flex-start;
+    }
+    .doc-meta-top .doc-issue-text {
+      text-align: right;
+    }
+    .doc-meta-top .doc-prop-box {
+      text-align: left;
+      border-left: 4px solid var(--doc-primary);
+      border-right: 1px solid #bfdbfe;
+    }
+
+    /* Título principal maior na impressão */
+    .doc-title-banner h2 {
+      font-size: 16pt !important;
+      letter-spacing: 0.6px;
+    }
+    .doc-title-banner p {
+      font-size: 10.5pt !important;
+    }
+
+    /* Linhas de assinatura alinhadas na impressão */
+    .doc-sig-grid {
+      align-items: stretch;
+    }
+    .doc-sig-col {
+      justify-content: flex-end;
+    }
+  }
+
+  @media (max-width: 960px) {
+    .app {
+      grid-template-columns: 1fr;
+      grid-template-rows: 52vh 48vh;
+    }
+    .sidebar { height: 52vh; border-right: none; border-bottom: 2px solid var(--ui-border); }
+    .preview-pane { height: 48vh; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- PAINEL ESQUERDO -->
+  <aside class="sidebar">
+    <div class="sidebar-header">
+      <h1>Gerador de Propostas Técnicas e Comerciais</h1>
+      <div class="toolbar-actions">
+        <button class="btn btn-primary" onclick="window.print()">Imprimir / PDF</button>
+        <button class="btn btn-success" onclick="exportHTML()">Exportar HTML</button>
+        <button class="btn" onclick="exportJSON()">Exportar JSON</button>
+        <label class="btn" style="cursor:pointer;">
+          Importar JSON
+          <input type="file" accept=".json" style="display:none" onchange="importJSON(event)">
+        </label>
+        <button class="btn" onclick="duplicateVersion()">Duplicar Versão</button>
+        <button class="btn" onclick="newProposal()">Novo</button>
+        <button class="btn btn-danger" onclick="resetDefault()">Restaurar Padrão</button>
+      </div>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openTab('tab-dados', this)">Dados</button>
+      <button class="tab-btn" onclick="openTab('tab-secoes', this)">Seções</button>
+      <button class="tab-btn" onclick="openTab('tab-comercial', this)">Comercial</button>
+      <button class="tab-btn" onclick="openTab('tab-visual', this)">Visual & A4</button>
+      <button class="tab-btn" onclick="openTab('tab-modelos', this)">Modelos</button>
+      <button class="tab-btn" onclick="openTab('tab-supabase', this)">Supabase</button>
+    </div>
+
+    <!-- ABA DADOS -->
+    <div id="tab-dados" class="tab-content active">
+      <div class="group">
+        <h3 class="group-title">Empresa Emitente</h3>
+        <div class="row-2">
+          <div class="field"><label>Nome</label><input type="text" data-bind="company.name"></div>
+          <div class="field"><label>CNPJ</label><input type="text" data-bind="company.cnpj" oninput="maskCNPJ(this)"></div>
+        </div>
+        <div class="row-3">
+          <div class="field" style="grid-column:span 2"><label>Rua</label><input type="text" data-bind="company.street"></div>
+          <div class="field"><label>Número</label><input type="text" data-bind="company.number"></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Complemento</label><input type="text" data-bind="company.comp"></div>
+          <div class="field"><label>Bairro</label><input type="text" data-bind="company.district"></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Cidade / UF</label><input type="text" data-bind="company.cityState"></div>
+          <div class="field"><label>CEP</label><input type="text" data-bind="company.cep" oninput="maskCEP(this)"></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">Identificação da Proposta</h3>
+        <div class="row-2">
+          <div class="field"><label>Nº da Proposta</label><input type="text" data-bind="proposal.number"></div>
+          <div class="field"><label>Versão</label><input type="text" data-bind="proposal.version"></div>
+        </div>
+        <div class="field"><label>Cidade e Data de Emissão (texto)</label><input type="text" data-bind="proposal.issueText"></div>
+        <div class="field"><label>Data de Emissão (para cálculo da validade)</label><input type="date" data-bind="proposal.issueDate"></div>
+        <div class="field"><label>Título Principal</label><input type="text" data-bind="proposal.title"></div>
+        <div class="field"><label>Subtítulo</label><input type="text" data-bind="proposal.subtitle"></div>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">Partes & Empreendimento</h3>
+        <div class="field"><label>Contratante</label><input type="text" data-bind="parties.contractor"></div>
+        <div class="field"><label>Cliente Final / Proprietário</label><input type="text" data-bind="parties.client"></div>
+        <div class="field"><label>Endereço da Obra</label><input type="text" data-bind="parties.workAddress"></div>
+
+        <div id="custom-party-fields"></div>
+        <button type="button" class="btn btn-sm btn-primary" onclick="addPartyField()">+ Adicionar Campo</button>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">Assinatura</h3>
+        <div class="row-2">
+          <div class="field"><label>Nome</label><input type="text" data-bind="signature.name"></div>
+          <div class="field"><label>Cargo / Área</label><input type="text" data-bind="signature.role"></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Telefone / Operadora</label><input type="text" data-bind="signature.phone" oninput="maskPhone(this)"></div>
+          <div class="field"><label>E-mail</label><input type="email" data-bind="signature.email"></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Cidade da Assinatura</label><input type="text" data-bind="signature.city"></div>
+          <div class="field"><label>Linha de Data</label><input type="text" data-bind="signature.dateLine"></div>
+        </div>
+        <div class="field">
+          <label>Imagem de Assinatura / Carimbo (opcional)</label>
+          <input type="file" accept="image/*" onchange="uploadImage(event, 'signature.image')">
+          <button class="btn btn-sm" style="margin-top:4px" onclick="clearProp('signature.image')">Remover imagem</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA SEÇÕES -->
+    <div id="tab-secoes" class="tab-content">
+      <div class="group">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <span style="font-size:12px;font-weight:700;color:#0b4f8c">SEÇÕES DO DOCUMENTO</span>
+          <button class="btn btn-primary btn-sm" onclick="addSection()">+ Nova Seção</button>
+        </div>
+        <p class="help-text">Arraste o cabeçalho azul de uma seção para reordená-la. Use <b>&lt;b&gt;</b>, <i>&lt;i&gt;</i> ou <u>&lt;u&gt;</u> nos botões de formatação.</p>
+      </div>
+      <div id="sections-editor"></div>
+    </div>
+
+    <!-- ABA COMERCIAL -->
+    <div id="tab-comercial" class="tab-content">
+      <div class="group">
+        <h3 class="group-title">Valores & Desconto</h3>
+        <div class="row-2">
+          <div class="field">
+            <label>Valor Bruto (R$)</label>
+            <input type="number" step="0.01" data-bind="commercial.grossValue" oninput="render()">
+          </div>
+          <div class="field">
+            <label>Desconto (%)</label>
+            <input type="number" step="0.01" min="0" max="100" data-bind="commercial.discountPct" oninput="render()">
+          </div>
+        </div>
+        <div id="commercial-summary" class="help-text" style="font-weight:700;color:#0b4f8c;font-size:12px;margin-top:4px;"></div>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">Mobilização (Seção 13)</h3>
+        <div class="row-3">
+          <div class="field">
+            <label>Deslocamento</label>
+            <select data-bind="mobilization.travel">
+              <option value="Incluso">Incluso</option>
+              <option value="Não incluso">Não incluso</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Hospedagem</label>
+            <select data-bind="mobilization.lodging">
+              <option value="Inclusa">Inclusa</option>
+              <option value="Não inclusa">Não inclusa</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Alimentação</label>
+            <select data-bind="mobilization.food">
+              <option value="Inclusa">Inclusa</option>
+              <option value="Não inclusa">Não inclusa</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">Forma de Pagamento (Parcelas)</h3>
+        <div id="installments-editor"></div>
+        <button class="btn btn-sm btn-primary" onclick="addInstallment()">+ Adicionar Parcela</button>
+        <div id="installments-validation" class="help-text" style="margin-top:6px;font-weight:700;"></div>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">Prazos & Validade</h3>
+        <div class="row-3">
+          <div class="field"><label>Validade (dias)</label><input type="number" data-bind="commercial.validityDays"></div>
+          <div class="field"><label>Campo (dias úteis)</label><input type="number" data-bind="commercial.fieldDays"></div>
+          <div class="field"><label>Relatório (dias úteis)</label><input type="number" data-bind="commercial.reportDays"></div>
+        </div>
+        <div id="validity-date-display" class="help-text" style="font-weight:700;color:#0f172a;"></div>
+      </div>
+    </div>
+
+    <!-- ABA VISUAL & A4 -->
+    <div id="tab-visual" class="tab-content">
+      <div class="group">
+        <h3 class="group-title">Dimensões A4 & Tipografia</h3>
+        <div class="row-2">
+          <div class="field"><label>Cor Primária</label><input type="color" data-bind="style.primaryColor" style="width:100%;height:30px"></div>
+          <div class="field"><label>Cor Secundária</label><input type="color" data-bind="style.secondaryColor" style="width:100%;height:30px"></div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label>Fonte</label>
+            <select data-bind="style.fontFamily">
+              <option value="'Arial', sans-serif">Arial</option>
+              <option value="'Calibri', 'Segoe UI', sans-serif">Calibri</option>
+              <option value="'Times New Roman', serif">Times New Roman</option>
+              <option value="'Roboto', 'Segoe UI', Arial, sans-serif">Roboto</option>
+              <option value="'Open Sans', 'Segoe UI', Arial, sans-serif">Open Sans</option>
+            </select>
+          </div>
+          <div class="field"><label>Tamanho Fonte (pt)</label><input type="number" min="9" max="14" step="0.5" data-bind="style.fontSize"></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Altura Cabeçalho (mm)</label><input type="number" min="10" max="60" data-bind="style.headerHeight"></div>
+          <div class="field"><label>Altura Rodapé (mm)</label><input type="number" min="10" max="50" data-bind="style.footerHeight"></div>
+        </div>
+        <div class="row-3">
+          <div class="field"><label>Margem Lat. (mm)</label><input type="number" min="8" max="35" data-bind="style.marginX"></div>
+          <div class="field"><label>Folga Vert. (mm)</label><input type="number" min="0" max="20" data-bind="style.gapY"></div>
+          <div class="field"><label>Entrelinha</label><input type="number" step="0.05" min="1.1" max="2" data-bind="style.lineHeight"></div>
+        </div>
+        <label class="inline-check"><input type="checkbox" data-bind="style.justify"> Justificar texto dos parágrafos</label>
+        <label class="inline-check"><input type="checkbox" data-bind="style.autoNumber"> Numeração automática de seções</label>
+        <div class="row-2" style="margin-top:6px">
+          <div class="field"><label>Cor linha divisória</label><input type="color" data-bind="style.dividerColor" style="width:100%;height:28px"></div>
+          <div class="field"><label>Espessura linha (px)</label><input type="number" min="0" max="6" step="0.5" data-bind="style.dividerWidth"></div>
+        </div>
+        <div class="field">
+          <label>Logotipo opcional no corpo</label>
+          <input type="file" accept="image/*" onchange="uploadImage(event, 'style.bodyLogo')">
+          <button class="btn btn-sm" style="margin-top:4px" onclick="clearProp('style.bodyLogo')">Remover</button>
+        </div>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">A) Cabeçalho</h3>
+        <label class="inline-check"><input type="checkbox" data-bind="header.enabled"> Ativar cabeçalho</label>
+        <div class="row-2">
+          <div class="field">
+            <label>Modo</label>
+            <select data-bind="header.mode">
+              <option value="text">Texto (GSM Padrão)</option>
+              <option value="image">Imagem</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Exibição</label>
+            <select data-bind="header.pages">
+              <option value="all">Todas as páginas</option>
+              <option value="first">Apenas 1ª página</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Slogan (modo texto)</label><input type="text" data-bind="header.slogan"></div>
+        <div class="field"><label>Upload imagem (PNG/JPG/SVG/WEBP)</label><input type="file" accept="image/*" onchange="uploadImage(event, 'header.image')"></div>
+        <div class="field"><label>Ou colar URL da imagem</label><input type="url" data-bind="header.imageUrl" placeholder="https://..."></div>
+        <div class="row-2">
+          <div class="field">
+            <label>Largura</label>
+            <select data-bind="header.widthMode">
+              <option value="contained">Contida nas margens</option>
+              <option value="full">Largura total (bleed)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Ajuste</label>
+            <select data-bind="header.fit">
+              <option value="contain">Contain</option>
+              <option value="cover">Cover</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Alinhamento da imagem</label>
+          <select data-bind="header.align">
+            <option value="flex-start">Esquerda</option>
+            <option value="center">Centro</option>
+            <option value="flex-end">Direita</option>
+          </select>
+        </div>
+        <label class="inline-check"><input type="checkbox" data-bind="header.divider"> Linha divisória sob o cabeçalho</label>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">B) Rodapé</h3>
+        <label class="inline-check"><input type="checkbox" data-bind="footer.enabled"> Ativar rodapé</label>
+        <div class="row-2">
+          <div class="field">
+            <label>Modo</label>
+            <select data-bind="footer.mode">
+              <option value="text">Texto</option>
+              <option value="image">Imagem + Numeração</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Exibição</label>
+            <select data-bind="footer.pages">
+              <option value="all">Todas as páginas</option>
+              <option value="first">Apenas 1ª página</option>
+            </select>
+          </div>
+        </div>
+        <div class="field">
+          <label>Texto livre do rodapé (use {pagina} e {total})</label>
+          <textarea data-bind="footer.text"></textarea>
+        </div>
+        <div class="field"><label>Upload imagem</label><input type="file" accept="image/*" onchange="uploadImage(event, 'footer.image')"></div>
+        <div class="field"><label>Ou colar URL</label><input type="url" data-bind="footer.imageUrl" placeholder="https://..."></div>
+        <div class="row-2">
+          <div class="field">
+            <label>Largura</label>
+            <select data-bind="footer.widthMode">
+              <option value="contained">Contida nas margens</option>
+              <option value="full">Largura total</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Ajuste</label>
+            <select data-bind="footer.fit">
+              <option value="contain">Contain</option>
+              <option value="cover">Cover</option>
+            </select>
+          </div>
+        </div>
+        <label class="inline-check"><input type="checkbox" data-bind="footer.divider"> Linha divisória sobre o rodapé</label>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">C) Marca d'Água</h3>
+        <label class="inline-check"><input type="checkbox" data-bind="watermark.enabled"> Ativar marca d'água</label>
+        <div class="row-2">
+          <div class="field">
+            <label>Tipo</label>
+            <select data-bind="watermark.type">
+              <option value="text">Texto</option>
+              <option value="image">Imagem</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Páginas</label>
+            <select data-bind="watermark.pages">
+              <option value="all">Todas as páginas</option>
+              <option value="first">Apenas 1ª página</option>
+            </select>
+          </div>
+        </div>
+        <div class="field"><label>Texto</label><input type="text" data-bind="watermark.text"></div>
+        <div class="field"><label>Upload imagem</label><input type="file" accept="image/*" onchange="uploadImage(event, 'watermark.image')"></div>
+        <div class="row-3">
+          <div class="field"><label>Tamanho (px)</label><input type="number" data-bind="watermark.size"></div>
+          <div class="field"><label>Cor</label><input type="color" data-bind="watermark.color" style="width:100%;height:28px"></div>
+          <div class="field"><label>Opacidade (%)</label><input type="number" min="0" max="100" data-bind="watermark.opacity"></div>
+        </div>
+        <div class="row-3">
+          <div class="field"><label>Rotação (°)</label><input type="number" min="-90" max="90" data-bind="watermark.rotation"></div>
+          <div class="field"><label>Pos. X (%)</label><input type="number" min="0" max="100" data-bind="watermark.posX"></div>
+          <div class="field"><label>Pos. Y (%)</label><input type="number" min="0" max="100" data-bind="watermark.posY"></div>
+        </div>
+        <div class="row-2">
+          <div class="field"><label>Escala</label><input type="number" step="0.1" min="0.2" max="4" data-bind="watermark.scale"></div>
+          <div class="field" style="display:flex;align-items:end;">
+            <label class="inline-check"><input type="checkbox" data-bind="watermark.tile"> Repetir em mosaico</label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ABA MODELOS -->
+    <div id="tab-modelos" class="tab-content">
+      <div class="group">
+        <h3 class="group-title">Salvar Modelo Atual</h3>
+        <div class="field"><label>Nome do Modelo</label><input type="text" id="template-name" placeholder="Ex.: Comissionamento Cat. 2"></div>
+        <button class="btn btn-primary" onclick="saveTemplate()">Salvar como Modelo</button>
+      </div>
+      <div class="group">
+        <h3 class="group-title">Modelos Salvos (Local)</h3>
+        <div id="templates-list"></div>
+      </div>
+    </div>
+
+    <!-- ABA SUPABASE -->
+    <div id="tab-supabase" class="tab-content">
+      <div class="group">
+        <h3 class="group-title">Configuração do Projeto Supabase</h3>
+        <div class="field">
+          <label>Supabase Project URL</label>
+          <input type="url" id="sb-url" placeholder="https://seu-projeto.supabase.co">
+        </div>
+        <div class="field">
+          <label>Supabase Anon Public Key</label>
+          <input type="password" id="sb-key" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...">
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="saveSupabaseConfig()">Salvar Chaves</button>
+          <button class="btn btn-sm" onclick="toggleKeyVisibility()">Mostrar/Ocultar Chave</button>
+        </div>
+        <div class="help-text">As chaves ficam salvas apenas no navegador local (localStorage).</div>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">Acesso do Colaborador (E-mail e Senha)</h3>
+        <div id="sb-auth-status" class="status-pill status-off">Desconectado</div>
+
+        <div id="sb-login-box">
+          <div class="field">
+            <label>E-mail do Colaborador</label>
+            <input type="email" id="sb-email" placeholder="colaborador@empresa.com.br">
+          </div>
+          <div class="field">
+            <label>Senha</label>
+            <input type="password" id="sb-password" placeholder="••••••••">
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="sbSignIn()">Entrar</button>
+            <button class="btn" onclick="sbSignUp()">Criar Conta</button>
+          </div>
+        </div>
+
+        <div id="sb-logged-box" style="display:none;">
+          <div class="help-text" style="margin-bottom:8px;">Logado como: <b id="sb-user-email"></b></div>
+          <button class="btn btn-danger btn-sm" onclick="sbSignOut()">Sair</button>
+        </div>
+        <div id="sb-msg" class="help-text" style="margin-top:6px;font-weight:600;"></div>
+      </div>
+
+      <div class="group">
+        <h3 class="group-title">Sincronização na Nuvem</h3>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
+          <button class="btn btn-success btn-sm" onclick="sbSaveProposal()">Salvar Proposta na Nuvem</button>
+          <button class="btn btn-primary btn-sm" onclick="sbListProposals()">Atualizar Lista</button>
+        </div>
+        <div id="sb-cloud-list">
+          <div class="help-text">Faça login para visualizar e sincronizar propostas na nuvem.</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- PAINEL DIREITO (PRÉ-VISUALIZAÇÃO) -->
+  <main class="preview-pane">
+    <div class="preview-toolbar">
+      <div class="zoom-group">
+        <strong>Zoom:</strong>
+        <button class="btn btn-sm" onclick="setZoom(zoom - 0.1)">−</button>
+        <input type="range" id="zoom-slider" min="50" max="150" value="90" oninput="setZoom(this.value / 100)">
+        <span id="zoom-label">90%</span>
+        <button class="btn btn-sm" onclick="setZoom(zoom + 0.1)">+</button>
+      </div>
+      <div style="display:flex;align-items:center;gap:12px;">
+        <label class="inline-check" style="color:#fff;margin:0">
+          <input type="checkbox" id="toggle-guides" onchange="toggleGuides(this.checked)"> Mostrar guias de margem
+        </label>
+        <span id="page-count-badge" style="font-weight:700;background:#0b4f8c;padding:3px 8px;border-radius:4px;">0 páginas</span>
+      </div>
+    </div>
+    <div class="preview-scroll">
+      <div id="pages-wrapper" class="pages-wrapper"></div>
+    </div>
+  </main>
+</div>
+
+<div id="measure-container"></div>
+
+<script>
+const STORAGE_KEY = 'gsm_proposta_v1';
+const TEMPLATES_KEY = 'gsm_proposta_templates_v1';
+const SB_CFG_KEY = 'gsm_supabase_cfg_v1';
+const SB_SESSION_KEY = 'gsm_supabase_session_v1';
+
+let zoom = 0.9;
+let showGuides = false;
+let dragSectionIndex = null;
+let currentCloudId = null;
+
+function defaultPartyExtraFields() {
+  return [
+    { label: 'Empreendimento', value: 'Usina Fotovoltaica – Missão Velha/CE' },
+    { label: 'Potência AC', value: '560 kWac' },
+    { label: 'Potência Instalada', value: '737 kWp' }
+  ];
+}
+
+function defaultData() {
+  return {
+    company: {
+      name: 'GSM Tecnol',
+      cnpj: '21.644.106/0001-06',
+      street: 'R. Professor Joaquim Nogueira',
+      number: '452',
+      comp: 'Sala 02',
+      district: 'Antônio Bezerra',
+      cityState: 'Fortaleza – CE',
+      cep: '60.360-760'
+    },
+    proposal: {
+      number: 'PROP. GSM Nº 17000809.2026',
+      version: 'V2.2',
+      issueText: 'Fortaleza, 11 de setembro de 2026',
+      issueDate: '2026-09-11',
+      title: 'PROPOSTA TÉCNICA E COMERCIAL DE SERVIÇOS',
+      subtitle: 'COMISSIONAMENTO – CATEGORIA 2 (NÍVEL 2) COM ENSAIO DE CURVA I-V'
+    },
+    parties: {
+      contractor: 'ENERGO SERVIÇOS EM ENERGIA LTDA.',
+      client: 'CSATINVEST IMOBILIÁRIA E PARTICIPAÇÕES LTDA.',
+      workAddress: 'Estrada de Barbalha, S/Nº – Missão Velha – Ceará',
+      extraFields: defaultPartyExtraFields()
+    },
+    commercial: {
+      grossValue: 34886.28,
+      discountPct: 3,
+      validityDays: 15,
+      fieldDays: 5,
+      reportDays: 10
+    },
+    mobilization: {
+      travel: 'Incluso',
+      lodging: 'Inclusa',
+      food: 'Inclusa'
+    },
+    installments: [
+      { pct: 50, desc: 'na contratação e mobilização;' },
+      { pct: 30, desc: 'após a conclusão dos serviços de campo;' },
+      { pct: 20, desc: 'na entrega dos Relatórios de Comissionamento.' }
+    ],
+    signature: {
+      name: 'Paulo Miranda',
+      role: 'Infraestrutura – Vendas e Consultoria Técnica',
+      phone: '85 98946-9988 (Vivo)',
+      email: '',
+      city: 'Fortaleza',
+      dateLine: '___/___/2026',
+      image: ''
+    },
+    style: {
+      primaryColor: '#0b4f8c',
+      secondaryColor: '#1e88e5',
+      fontFamily: "'Arial', sans-serif",
+      fontSize: 9.5,
+      lineHeight: 1.4,
+      headerHeight: 30,
+      footerHeight: 20,
+      marginX: 20,
+      gapY: 5,
+      justify: true,
+      autoNumber: true,
+      dividerColor: '#0b4f8c',
+      dividerWidth: 1.5,
+      bodyLogo: ''
+    },
+    header: {
+      enabled: true,
+      mode: 'text',
+      pages: 'all',
+      slogan: 'A ENERGIA QUE O MUNDO PRECISA',
+      image: '',
+      imageUrl: '',
+      widthMode: 'contained',
+      fit: 'contain',
+      align: 'center',
+      divider: true
+    },
+    footer: {
+      enabled: true,
+      mode: 'text',
+      pages: 'all',
+      text: 'GSM Tecnol - CNPJ: 21.644.106/0001-06  |  R. Professor Joaquim Nogueira, Nº 452, Sala 02, Antônio Bezerra, Fortaleza - CE, CEP: 60.360-760  |  Página {pagina} de {total}',
+      image: '',
+      imageUrl: '',
+      widthMode: 'contained',
+      fit: 'contain',
+      divider: true
+    },
+    watermark: {
+      enabled: false,
+      type: 'text',
+      pages: 'all',
+      text: 'GSM TECNOL',
+      image: '',
+      size: 64,
+      color: '#0b4f8c',
+      opacity: 10,
+      rotation: -45,
+      posX: 50,
+      posY: 50,
+      scale: 1,
+      tile: false
+    },
+    sections: [
+      {
+        title: 'APRESENTAÇÃO',
+        blocks: [
+          { type: 'paragraph', text: 'A GSM Tecnol apresenta à ENERGO SERVIÇOS EM ENERGIA LTDA. a presente proposta para execução dos serviços de Comissionamento Categoria 2 (Nível 2) da Usina Fotovoltaica da CSATINVEST IMOBILIÁRIA E PARTICIPAÇÕES LTDA., localizada na Estrada de Barbalha, S/Nº – Missão Velha – Ceará.' },
+          { type: 'paragraph', text: 'A atuação da GSM compreende a execução das atividades de campo, incluindo inspeções, medições, ensaios, levantamentos, registros técnicos e fotográficos, organização dos dados e emissão dos Relatórios de Comissionamento. A análise e interpretação dos resultados permanecerão sob responsabilidade da ENERGO, conforme seu escopo junto ao cliente final.' }
+        ]
+      },
+      {
+        title: 'OBJETO',
+        blocks: [
+          { type: 'paragraph', text: 'Execução, em campo, do Comissionamento Categoria 2 (Nível 2) da usina, abrangendo os ensaios e inspeções previstos neste documento, a consolidação dos resultados obtidos e a emissão da documentação técnica correspondente.' },
+          { type: 'callout', text: '<b>Obs.:</b> contempla ensaio de curva I-V.' }
+        ]
+      },
+      {
+        title: 'REFERÊNCIA TÉCNICA',
+        blocks: [
+          { type: 'paragraph', text: 'ABNT NBR 16274 – Sistemas fotovoltaicos conectados à rede – Requisitos mínimos para documentação do sistema, ensaios de comissionamento, inspeção e avaliação de desempenho, considerando os procedimentos aplicáveis à Categoria 2.' },
+          { type: 'paragraph', text: 'A execução de cada ensaio estará condicionada às características da instalação, condições de segurança, disponibilidade operacional e condições ambientais necessárias.' }
+        ]
+      },
+      {
+        title: 'ESCOPO DOS SERVIÇOS',
+        blocks: [
+          { type: 'subtitle', text: '4.1 Mobilização' },
+          { type: 'ul', items: ['Planejamento e programação da campanha de campo;', 'Mobilização da equipe e instrumentos;', 'Alinhamento operacional com a ENERGO e a equipe local.'] },
+          { type: 'subtitle', text: '4.2 Inspeção Visual' },
+          { type: 'paragraph', text: 'Inspeção dos elementos acessíveis da instalação, incluindo módulos fotovoltaicos, estruturas e fixações, cabos e conectores, caixas e quadros elétricos, inversores e identificação/organização dos circuitos. As condições relevantes serão registradas fotograficamente.' },
+          { type: 'subtitle', text: '4.3 Ensaios Elétricos' },
+          { type: 'ul', items: ['Continuidade dos condutores de proteção e/ou equipotencialização;', 'Verificação de polaridade;', 'Verificação de caixas de junção, quando aplicável;', 'Medição de tensão de circuito aberto (Voc);', 'Medição de corrente da série fotovoltaica;', 'Ensaios funcionais aplicáveis;', 'Ensaio de resistência de isolamento dos circuitos CC.'] },
+          { type: 'subtitle', text: '4.4 Ensaio de Curva I-V – Categoria 2' },
+          { type: 'paragraph', text: 'Levantamento de curva I-V das séries fotovoltaicas definidas pela ENERGO para a campanha.' },
+          { type: 'ul', items: ['Identificação das séries;', 'Preparação dos circuitos;', 'Execução do ensaio e aquisição dos dados;', 'Registro das condições de ensaio;', 'Armazenamento e organização dos arquivos.'] },
+          { type: 'subtitle', text: '4.5 Inspeção Termográfica – Categoria 2' },
+          { type: 'paragraph', text: 'Inspeção com câmera infravermelha nos equipamentos e/ou módulos definidos.' },
+          { type: 'ul', items: ['Aquisição das imagens térmicas;', 'Identificação dos pontos inspecionados;', 'Registro das condições de campo;', 'Armazenamento e organização dos registros.'] },
+          { type: 'subtitle', text: '4.6 Registro Fotográfico e Rastreabilidade' },
+          { type: 'paragraph', text: 'Registros organizados para permitir, sempre que aplicável, a vinculação entre equipamento, circuito/string, ensaio, data, resultado e evidência correspondente.' }
+        ]
+      },
+      {
+        title: 'ENTREGÁVEIS',
+        blocks: [
+          { type: 'ul', items: ['Relatório de Comissionamento Categoria 2;', 'Planilhas e registros dos ensaios elétricos;', 'Registros de curva I-V e respectivos arquivos;', 'Registros termográficos;', 'Registros fotográficos;', 'Arquivos digitais associados às atividades executadas.'] }
+        ]
+      },
+      {
+        title: 'RESPONSABILIDADES DA GSM',
+        blocks: [
+          { type: 'ul', items: ['Disponibilizar equipe compatível com as atividades;', 'Executar os ensaios e inspeções contratados;', 'Utilizar instrumentos adequados às medições;', 'Realizar e organizar os registros de campo;', 'Assegurar a identificação e rastreabilidade dos dados;', 'Consolidar os resultados obtidos;', 'Emitir os Relatórios de Comissionamento;', 'Disponibilizar à ENERGO os dados, registros e arquivos produzidos.'] }
+        ]
+      },
+      {
+        title: 'RESPONSABILIDADES DA ENERGO',
+        blocks: [
+          { type: 'ul', items: ['Fornecer as diretrizes e informações técnicas necessárias à execução;', 'Disponibilizar à GSM os documentos de referência existentes;', 'Definir, em conjunto com a GSM, a abrangência dos ensaios quando não previamente estabelecida;', 'Realizar a análise e interpretação dos dados coletados;', 'Realizar auditoria e validação dos Relatórios de Comissionamento;', 'Realizar as avaliações, pareceres e demais atividades de engenharia de sua responsabilidade;', 'Centralizar a interface técnica com a cliente final.'] }
+        ]
+      },
+      {
+        title: 'LIMITES DO ESCOPO',
+        blocks: [
+          { type: 'paragraph', text: 'Não integram o escopo da GSM:' },
+          { type: 'ul', items: ['Due Diligence técnica e auditoria contratual;', "Engenharia do Proprietário (Owner's Engineering);", 'Supervisão técnica de terceiros;', 'Auditoria dos Relatórios de Comissionamento;', 'Análise crítica do projeto As-Built;', 'Interpretação técnica aprofundada dos resultados;', 'Avaliação de desempenho da usina;', 'Emissão de parecer técnico;', 'Definição de responsabilidade técnica de terceiros;', 'Projetos, estudos, reparos ou fornecimento de materiais não previstos neste escopo.'] }
+        ]
+      },
+      {
+        title: 'PRAZO DE EXECUÇÃO',
+        blocks: [
+          { type: 'paragraph', text: '<b>Serviços de campo:</b> {{PRAZO_CAMPO}} após pagamento do sinal de entrada.' },
+          { type: 'paragraph', text: '<b>Emissão dos Relatórios de Comissionamento:</b> até {{PRAZO_RELATORIO}} após a conclusão dos trabalhos de campo e disponibilização das informações necessárias.' },
+          { type: 'paragraph', text: 'Os prazos poderão ser ajustados em função de condições climáticas, acesso, disponibilidade dos circuitos, condições operacionais, liberações ou impedimentos de segurança.' }
+        ]
+      },
+      {
+        title: 'INSTRUMENTAÇÃO',
+        blocks: [
+          { type: 'ul', items: ['Multímetro;', 'Alicate amperímetro;', 'Megômetro;', 'Instrumentos para continuidade e polaridade;', 'Traçador de curva I-V;', 'Câmera termográfica;', 'Equipamentos fotográficos.'] },
+          { type: 'paragraph', text: 'Os instrumentos deverão estar em condições adequadas de operação e, quando aplicável, possuir documentação de calibração correspondente.' }
+        ]
+      },
+      {
+        title: 'PREMISSAS',
+        blocks: [
+          { type: 'ul', items: ['Acesso integral às áreas necessárias;', 'Disponibilidade dos equipamentos e circuitos para ensaio;', 'Identificação dos circuitos e equipamentos;', 'Disponibilização dos documentos técnicos existentes;', 'Condições ambientais e operacionais compatíveis com os ensaios;', 'Condições seguras para realização das atividades;', 'Ausência de desmontagens ou intervenções corretivas não previstas.'] }
+        ]
+      },
+      {
+        title: 'CONDIÇÕES COMERCIAIS',
+        blocks: [{ type: 'commercial' }]
+      },
+      {
+        title: 'MOBILIZAÇÃO',
+        blocks: [{ type: 'mobilization' }]
+      },
+      {
+        title: 'FORMA DE PAGAMENTO',
+        blocks: [{ type: 'payment' }]
+      },
+      {
+        title: 'VALIDADE DA PROPOSTA',
+        blocks: [{ type: 'validity' }]
+      },
+      {
+        title: 'CONDIÇÕES GERAIS',
+        blocks: [
+          { type: 'ul', items: ['Alterações na quantidade de equipamentos, circuitos, strings, abrangência dos ensaios ou condições de execução poderão implicar revisão de prazo e valor;', 'Serviços adicionais somente serão executados mediante prévia aprovação da ENERGO;', 'A emissão dos relatórios estará condicionada à conclusão das atividades de campo e à disponibilidade das informações necessárias.'] }
+        ]
+      },
+      {
+        title: 'CONSIDERAÇÕES FINAIS',
+        blocks: [
+          { type: 'paragraph', text: 'A GSM entende que a qualidade do processo de comissionamento começa pela qualidade dos dados obtidos em campo. Por isso, sua atuação será pautada por execução disciplinada, registro rastreável e documentação técnica organizada.' },
+          { type: 'paragraph', text: 'A GSM atuará em integração com a ENERGO, responsável pela análise e avaliação posterior dos resultados, respeitando os limites de responsabilidade estabelecidos nesta proposta.' }
+        ]
+      }
+    ]
+  };
+}
+
+function normalizeState(raw) {
+  const base = defaultData();
+  const merged = {
+    ...base,
+    ...raw,
+    company: { ...base.company, ...(raw.company || {}) },
+    proposal: { ...base.proposal, ...(raw.proposal || {}) },
+    parties: { ...base.parties, ...(raw.parties || {}) },
+    commercial: { ...base.commercial, ...(raw.commercial || {}) },
+    mobilization: { ...base.mobilization, ...(raw.mobilization || {}) },
+    signature: { ...base.signature, ...(raw.signature || {}) },
+    style: { ...base.style, ...(raw.style || {}) },
+    header: { ...base.header, ...(raw.header || {}) },
+    footer: { ...base.footer, ...(raw.footer || {}) },
+    watermark: { ...base.watermark, ...(raw.watermark || {}) },
+    installments: Array.isArray(raw.installments) ? raw.installments : base.installments,
+    sections: Array.isArray(raw.sections) ? raw.sections : base.sections
+  };
+
+  if (!Array.isArray(merged.parties.extraFields)) {
+    const fields = [];
+    if (raw.parties?.project !== undefined) fields.push({ label: 'Empreendimento', value: raw.parties.project });
+    if (raw.parties?.powerAC !== undefined) fields.push({ label: 'Potência AC', value: raw.parties.powerAC });
+    if (raw.parties?.powerDC !== undefined) fields.push({ label: 'Potência Instalada', value: raw.parties.powerDC });
+    merged.parties.extraFields = fields.length ? fields : defaultPartyExtraFields();
+  }
+  return merged;
+}
+
+let state = loadState();
+
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return normalizeState(JSON.parse(raw));
+  } catch (e) {}
+  return defaultData();
+}
+function saveState() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+
+/* CAMPOS EDITÁVEIS DO EMPREENDIMENTO / PARTES */
+function renderPartyExtraFields() {
+  const wrap = document.getElementById('custom-party-fields');
+  const fields = state.parties.extraFields || [];
+  wrap.innerHTML = fields.map((f, idx) => `
+    <div class="custom-field-row">
+      <div class="custom-field-top">
+        <input type="text" class="custom-field-label-input" value="${escapeHtml(f.label)}" placeholder="Nome do campo"
+          oninput="state.parties.extraFields[${idx}].label=this.value;saveState();render();">
+        <button type="button" class="btn btn-sm btn-danger" onclick="removePartyField(${idx})" title="Remover campo">×</button>
+      </div>
+      <input type="text" value="${escapeHtml(f.value)}" placeholder="Valor do campo"
+        oninput="state.parties.extraFields[${idx}].value=this.value;saveState();render();">
+    </div>
+  `).join('');
+}
+
+function addPartyField() {
+  if (!Array.isArray(state.parties.extraFields)) state.parties.extraFields = [];
+  state.parties.extraFields.push({ label: 'Novo Campo', value: '' });
+  saveState();
+  renderPartyExtraFields();
+  render();
+}
+
+function removePartyField(idx) {
+  state.parties.extraFields.splice(idx, 1);
+  saveState();
+  renderPartyExtraFields();
+  render();
+}
+
+/* HELPERS DE CAMINHO */
+function getByPath(obj, path) {
+  return path.split('.').reduce((o, k) => (o ? o[k] : ''), obj);
+}
+function setByPath(obj, path, val) {
+  const parts = path.split('.');
+  let cur = obj;
+  for (let i = 0; i < parts.length - 1; i++) {
+    if (!cur[parts[i]]) cur[parts[i]] = {};
+    cur = cur[parts[i]];
+  }
+  cur[parts[parts.length - 1]] = val;
+}
+function clearProp(path) {
+  setByPath(state, path, '');
+  saveState();
+  render();
+}
+
+/* MÁSCARAS */
+function maskCNPJ(el) {
+  let v = el.value.replace(/\D/g, '').slice(0, 14);
+  v = v.replace(/^(\d{2})(\d)/, '$1.$2')
+       .replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3')
+       .replace(/\.(\d{3})(\d)/, '.$1/$2')
+       .replace(/(\d{4})(\d)/, '$1-$2');
+  el.value = v;
+  setByPath(state, el.dataset.bind, v);
+  saveState();
+  render();
+}
+function maskCEP(el) {
+  let v = el.value.replace(/\D/g, '').slice(0, 8);
+  v = v.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2-$3');
+  el.value = v;
+  setByPath(state, el.dataset.bind, v);
+  saveState();
+  render();
+}
+function maskPhone(el) {
+  let v = el.value.replace(/\D/g, '').slice(0, 11);
+  if (v.length >= 11) v = v.replace(/^(\d{2})(\d{5})(\d{4})/, '$1 $2-$3');
+  else if (v.length >= 10) v = v.replace(/^(\d{2})(\d{4})(\d{4})/, '$1 $2-$3');
+  el.value = v;
+  setByPath(state, el.dataset.bind, v);
+  saveState();
+  render();
+}
+
+/* FORMATAÇÃO MOEDA & EXTENSO */
+function formatBRL(num) {
+  const n = Number(num) || 0;
+  return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+}
+
+function numeroParaExtenso(n) {
+  const u = ['', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
+  const d10 = ['dez', 'onze', 'doze', 'treze', 'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+  const d = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+  const c = ['', 'cento', 'duzentos', 'trezentos', 'quatrocentos', 'quinhentos', 'seiscentos', 'setecentos', 'oitocentos', 'novecentos'];
+  if (n === 0) return 'zero';
+  if (n === 100) return 'cem';
+  const partes = [];
+  if (n >= 100) { partes.push(c[Math.floor(n / 100)]); n %= 100; }
+  if (n >= 20) { partes.push(d[Math.floor(n / 10)]); n %= 10; }
+  if (n >= 10) { partes.push(d10[n - 10]); n = 0; }
+  if (n > 0) partes.push(u[n]);
+  return partes.join(' e ');
+}
+
+function inteiroPorExtenso(num) {
+  num = Math.floor(Math.abs(num));
+  if (num === 0) return 'zero';
+  const milhoes = Math.floor(num / 1000000);
+  const milhares = Math.floor((num % 1000000) / 1000);
+  const resto = num % 1000;
+  const out = [];
+  if (milhoes > 0) out.push(numeroParaExtenso(milhoes) + (milhoes === 1 ? ' milhão' : ' milhões'));
+  if (milhares > 0) out.push((milhares === 1 ? 'mil' : numeroParaExtenso(milhares) + ' mil'));
+  if (resto > 0) {
+    if (out.length > 0 && (resto < 100 || resto % 100 === 0)) out.push('e ' + numeroParaExtenso(resto));
+    else out.push(numeroParaExtenso(resto));
+  }
+  return out.join(' ').replace(/\s+e\s+e\s+/g, ' e ');
+}
+
+function valorPorExtensoBRL(valor) {
+  const v = Math.round((Number(valor) || 0) * 100);
+  const reais = Math.floor(v / 100);
+  const centavos = v % 100;
+  let txt = '';
+  if (reais > 0) txt += inteiroPorExtenso(reais) + (reais === 1 ? ' real' : ' reais');
+  if (centavos > 0) {
+    if (reais > 0) txt += ' e ';
+    txt += inteiroPorExtenso(centavos) + (centavos === 1 ? ' centavo' : ' centavos');
+  }
+  return txt || 'zero real';
+}
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/* ABAS */
+function openTab(id, btn) {
+  document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(el => el.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+}
+
+/* BINDING DE FORMULÁRIOS */
+function syncInputsFromState() {
+  document.querySelectorAll('[data-bind]').forEach(el => {
+    const val = getByPath(state, el.dataset.bind);
+    if (el.type === 'checkbox') el.checked = Boolean(val);
+    else el.value = val ?? '';
+  });
+}
+
+function attachBindings() {
+  document.querySelectorAll('[data-bind]').forEach(el => {
+    if (el.dataset.bound) return;
+    el.dataset.bound = '1';
+    const handler = () => {
+      let val = el.type === 'checkbox' ? el.checked : (el.type === 'number' ? parseFloat(el.value) || 0 : el.value);
+      setByPath(state, el.dataset.bind, val);
+      saveState();
+      render();
+    };
+    el.addEventListener(el.type === 'checkbox' || el.tagName === 'SELECT' ? 'change' : 'input', handler);
+  });
+}
+
+function uploadImage(event, path) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    setByPath(state, path, e.target.result);
+    saveState();
+    render();
+  };
+  reader.readAsDataURL(file);
+}
+
+/* EDITOR DE PARCELAS */
+function renderInstallmentsEditor() {
+  const wrap = document.getElementById('installments-editor');
+  const gross = Number(state.commercial.grossValue) || 0;
+  const disc = Number(state.commercial.discountPct) || 0;
+  const finalVal = Math.round(gross * (1 - disc / 100) * 100) / 100;
+
+  let html = '';
+  state.installments.forEach((it, idx) => {
+    const val = finalVal * ((Number(it.pct) || 0) / 100);
+    html += `
+      <div class="block-item" style="display:grid;grid-template-columns:68px 1fr auto;gap:6px;align-items:center;">
+        <input type="number" min="0" max="100" step="0.5" value="${it.pct}"
+          oninput="state.installments[${idx}].pct=parseFloat(this.value)||0;saveState();renderInstallmentsValidation();render();">
+        <div>
+          <input type="text" value="${escapeHtml(it.desc)}" style="width:100%"
+            oninput="state.installments[${idx}].desc=this.value;saveState();render();">
+          <div class="help-text">${formatBRL(val)}</div>
+        </div>
+        <button class="btn btn-sm btn-danger" onclick="state.installments.splice(${idx},1);saveState();renderInstallmentsEditor();render();">×</button>
+      </div>`;
+  });
+  wrap.innerHTML = html;
+  renderInstallmentsValidation();
+}
+
+function renderInstallmentsValidation() {
+  const sum = state.installments.reduce((a, b) => a + (Number(b.pct) || 0), 0);
+  const el = document.getElementById('installments-validation');
+  if (Math.abs(sum - 100) < 0.01) {
+    el.style.color = '#15803d';
+    el.textContent = `✓ Soma das parcelas: ${sum.toFixed(1)}% (válido)`;
+  } else {
+    el.style.color = '#dc2626';
+    el.textContent = `⚠ Soma das parcelas: ${sum.toFixed(1)}% (deve totalizar 100%)`;
+  }
+}
+
+function addInstallment() {
+  state.installments.push({ pct: 0, desc: 'descrição da parcela;' });
+  saveState();
+  renderInstallmentsEditor();
+  render();
+}
+
+/* EDITOR DE SEÇÕES DINÂMICAS */
+function renderSectionsEditor() {
+  const container = document.getElementById('sections-editor');
+  container.innerHTML = '';
+  state.sections.forEach((sec, sIdx) => {
+    const card = document.createElement('div');
+    card.className = 'section-card';
+    card.draggable = true;
+    card.ondragstart = () => { dragSectionIndex = sIdx; };
+    card.ondragover = e => e.preventDefault();
+    card.ondrop = () => {
+      if (dragSectionIndex === null || dragSectionIndex === sIdx) return;
+      const moved = state.sections.splice(dragSectionIndex, 1)[0];
+      state.sections.splice(sIdx, 0, moved);
+      dragSectionIndex = null;
+      saveState();
+      renderSectionsEditor();
+      render();
+    };
+
+    const head = document.createElement('div');
+    head.className = 'section-card-head';
+    head.innerHTML = `
+      <span title="Arrastar para reordenar" style="cursor:grab;color:#64748b">☰</span>
+      <span style="font-size:11px;font-weight:700;color:#0b4f8c">${sIdx + 1}.</span>
+      <input type="text" value="${escapeHtml(sec.title)}" oninput="state.sections[${sIdx}].title=this.value;saveState();render();">
+      <button class="btn btn-sm" onclick="moveSection(${sIdx},-1)" title="Subir">↑</button>
+      <button class="btn btn-sm" onclick="moveSection(${sIdx},1)" title="Descer">↓</button>
+      <button class="btn btn-sm btn-danger" onclick="removeSection(${sIdx})" title="Remover">×</button>
+    `;
+    card.appendChild(head);
+
+    const body = document.createElement('div');
+    body.className = 'section-card-body';
+
+    sec.blocks.forEach((blk, bIdx) => {
+      const bDiv = document.createElement('div');
+      bDiv.className = 'block-item';
+      const labels = {
+        paragraph: 'Parágrafo', subtitle: 'Subtítulo', ul: 'Lista', ol: 'Numerada',
+        callout: 'Destaque', table: 'Tabela', pagebreak: 'Quebra de Página',
+        commercial: 'Bloco Comercial (Auto)', mobilization: 'Mobilização (Auto)',
+        payment: 'Pagamento (Auto)', validity: 'Validade (Auto)'
+      };
+      let contentHtml = '';
+      if (blk.type === 'paragraph' || blk.type === 'callout' || blk.type === 'subtitle') {
+        contentHtml = `
+          <div class="mini-toolbar" style="margin-bottom:4px">
+            <button type="button" onclick="wrapTag(${sIdx},${bIdx},'b')"><b>B</b></button>
+            <button type="button" onclick="wrapTag(${sIdx},${bIdx},'i')"><i>I</i></button>
+            <button type="button" onclick="wrapTag(${sIdx},${bIdx},'u')"><u>U</u></button>
+          </div>
+          <textarea id="ta-${sIdx}-${bIdx}" style="width:100%;min-height:${blk.type==='subtitle'?'34px':'54px'}"
+            oninput="state.sections[${sIdx}].blocks[${bIdx}].text=this.value;saveState();render();">${escapeHtml(blk.text)}</textarea>`;
+      } else if (blk.type === 'ul' || blk.type === 'ol') {
+        contentHtml = blk.items.map((item, iIdx) => `
+          <div style="display:flex;gap:4px;margin-bottom:3px">
+            <input type="text" value="${escapeHtml(item)}" style="flex:1;padding:3px 6px;font-size:12px"
+              oninput="state.sections[${sIdx}].blocks[${bIdx}].items[${iIdx}]=this.value;saveState();render();">
+            <button class="btn btn-sm btn-danger" onclick="state.sections[${sIdx}].blocks[${bIdx}].items.splice(${iIdx},1);saveState();renderSectionsEditor();render();">×</button>
+          </div>`).join('') +
+          `<button class="btn btn-sm" onclick="state.sections[${sIdx}].blocks[${bIdx}].items.push('Novo item');saveState();renderSectionsEditor();render();">+ Item</button>`;
+      } else if (blk.type === 'table') {
+        const rows = blk.rows || [['Coluna 1', 'Coluna 2'], ['Valor 1', 'Valor 2']];
+        contentHtml = `<table style="width:100%;border-collapse:collapse;margin-bottom:4px">`;
+        rows.forEach((r, rIdx) => {
+          contentHtml += `<tr>${r.map((cell, cIdx) => `<td><input type="text" value="${escapeHtml(cell)}" style="width:100%;font-size:11px;padding:2px" oninput="state.sections[${sIdx}].blocks[${bIdx}].rows[${rIdx}][${cIdx}]=this.value;saveState();render();"></td>`).join('')}</tr>`;
+        });
+        contentHtml += `</table>
+          <button class="btn btn-sm" onclick="addTableRow(${sIdx},${bIdx})">+ Linha</button>
+          <button class="btn btn-sm" onclick="addTableCol(${sIdx},${bIdx})">+ Coluna</button>`;
+      } else if (blk.type === 'pagebreak') {
+        contentHtml = `<div class="help-text">Insere uma quebra de página manual neste ponto.</div>`;
+      } else {
+        contentHtml = `<div class="help-text">Conteúdo gerado automaticamente a partir da aba <b>Comercial</b>.</div>`;
+      }
+
+      bDiv.innerHTML = `
+        <div class="block-head">
+          <span class="block-badge">${labels[blk.type] || blk.type}</span>
+          <div class="mini-toolbar">
+            <button onclick="moveBlock(${sIdx},${bIdx},-1)">↑</button>
+            <button onclick="moveBlock(${sIdx},${bIdx},1)">↓</button>
+            <button onclick="state.sections[${sIdx}].blocks.splice(${bIdx},1);saveState();renderSectionsEditor();render();" style="color:#dc2626">×</button>
+          </div>
+        </div>
+        ${contentHtml}
+      `;
+      body.appendChild(bDiv);
+    });
+
+    const addBar = document.createElement('div');
+    addBar.className = 'add-block-bar';
+    addBar.innerHTML = `
+      <button class="btn btn-sm" onclick="addBlock(${sIdx},'paragraph')">+ Parágrafo</button>
+      <button class="btn btn-sm" onclick="addBlock(${sIdx},'subtitle')">+ Subtítulo</button>
+      <button class="btn btn-sm" onclick="addBlock(${sIdx},'ul')">+ Lista</button>
+      <button class="btn btn-sm" onclick="addBlock(${sIdx},'ol')">+ Numerada</button>
+      <button class="btn btn-sm" onclick="addBlock(${sIdx},'callout')">+ Destaque</button>
+      <button class="btn btn-sm" onclick="addBlock(${sIdx},'table')">+ Tabela</button>
+      <button class="btn btn-sm" onclick="addBlock(${sIdx},'pagebreak')">+ Quebra Pág.</button>
+    `;
+    body.appendChild(addBar);
+    card.appendChild(body);
+    container.appendChild(card);
+  });
+}
+
+function wrapTag(sIdx, bIdx, tag) {
+  const ta = document.getElementById(`ta-${sIdx}-${bIdx}`);
+  if (!ta) return;
+  const start = ta.selectionStart, end = ta.selectionEnd;
+  const txt = ta.value;
+  const sel = txt.substring(start, end) || 'texto';
+  const next = txt.substring(0, start) + `<${tag}>${sel}</${tag}>` + txt.substring(end);
+  ta.value = next;
+  state.sections[sIdx].blocks[bIdx].text = next;
+  saveState();
+  render();
+}
+function addSection() {
+  state.sections.push({ title: 'NOVA SEÇÃO', blocks: [{ type: 'paragraph', text: 'Digite o conteúdo aqui.' }] });
+  saveState();
+  renderSectionsEditor();
+  render();
+}
+function removeSection(idx) {
+  if (!confirm('Remover esta seção?')) return;
+  state.sections.splice(idx, 1);
+  saveState();
+  renderSectionsEditor();
+  render();
+}
+function moveSection(idx, dir) {
+  const target = idx + dir;
+  if (target < 0 || target >= state.sections.length) return;
+  const tmp = state.sections[idx];
+  state.sections[idx] = state.sections[target];
+  state.sections[target] = tmp;
+  saveState();
+  renderSectionsEditor();
+  render();
+}
+function moveBlock(sIdx, bIdx, dir) {
+  const arr = state.sections[sIdx].blocks;
+  const target = bIdx + dir;
+  if (target < 0 || target >= arr.length) return;
+  const tmp = arr[bIdx];
+  arr[bIdx] = arr[target];
+  arr[target] = tmp;
+  saveState();
+  renderSectionsEditor();
+  render();
+}
+function addBlock(sIdx, type) {
+  const blk = { type };
+  if (type === 'paragraph' || type === 'callout' || type === 'subtitle') blk.text = 'Novo conteúdo';
+  if (type === 'ul' || type === 'ol') blk.items = ['Item 1', 'Item 2'];
+  if (type === 'table') blk.rows = [['Descrição', 'Detalhe'], ['Item A', 'Valor A']];
+  state.sections[sIdx].blocks.push(blk);
+  saveState();
+  renderSectionsEditor();
+  render();
+}
+function addTableRow(sIdx, bIdx) {
+  const rows = state.sections[sIdx].blocks[bIdx].rows;
+  rows.push(new Array(rows[0].length).fill(''));
+  saveState();
+  renderSectionsEditor();
+  render();
+}
+function addTableCol(sIdx, bIdx) {
+  const rows = state.sections[sIdx].blocks[bIdx].rows;
+  rows.forEach(r => r.push(''));
+  saveState();
+  renderSectionsEditor();
+  render();
+}
+
+/* RENDERIZAÇÃO DOS BLOCOS DO DOCUMENTO */
+function getValidityDateStr() {
+  if (!state.proposal.issueDate) return '';
+  const d = new Date(state.proposal.issueDate + 'T12:00:00');
+  d.setDate(d.getDate() + (Number(state.commercial.validityDays) || 15));
+  return d.toLocaleDateString('pt-BR');
+}
+
+function replaceVars(str) {
+  return String(str || '')
+    .replace(/\{\{PRAZO_CAMPO\}\}/g, `${String(state.commercial.fieldDays).padStart(2, '0')} (${inteiroPorExtenso(state.commercial.fieldDays)}) dias úteis`)
+    .replace(/\{\{PRAZO_RELATORIO\}\}/g, `${String(state.commercial.reportDays).padStart(2, '0')} (${inteiroPorExtenso(state.commercial.reportDays)}) dias úteis`);
+}
+
+function buildFlowBlocks() {
+  const blocks = [];
+  const justStyle = state.style.justify ? 'text-align:justify;' : 'text-align:left;';
+  const gross = Number(state.commercial.grossValue) || 0;
+  const disc = Number(state.commercial.discountPct) || 0;
+  const finalVal = Math.round(gross * (1 - disc / 100) * 100) / 100;
+
+  document.getElementById('commercial-summary').innerHTML =
+    `Valor Final: ${formatBRL(finalVal)} (${valorPorExtensoBRL(finalVal)})`;
+  document.getElementById('validity-date-display').textContent =
+    `Data-limite de validade: ${getValidityDateStr()}`;
+
+  if (state.style.bodyLogo) {
+    blocks.push({ kind: 'content', html: `<div class="doc-block"><img class="doc-body-logo" src="${state.style.bodyLogo}" alt="Logo"></div>` });
+  }
+
+  blocks.push({
+    kind: 'content',
+    html: `<div class="doc-block doc-meta-top">
+      <div class="doc-issue-text">${escapeHtml(state.proposal.issueText)}</div>
+      <div class="doc-prop-box">${escapeHtml(state.proposal.number)} ${escapeHtml(state.proposal.version)}</div>
+    </div>`
+  });
+
+  const extraRowsHtml = (state.parties.extraFields || []).map(f =>
+    `<tr><td class="lbl">${escapeHtml(f.label)}</td><td>${escapeHtml(f.value)}</td></tr>`
+  ).join('');
+
+  blocks.push({
+    kind: 'content',
+    html: `<div class="doc-block">
+      <table class="doc-parties-table">
+        <tr><td class="lbl">Contratante</td><td><b>${escapeHtml(state.parties.contractor)}</b></td></tr>
+        <tr><td class="lbl">Cliente Final / Proprietário</td><td>${escapeHtml(state.parties.client)}</td></tr>
+        <tr><td class="lbl">Endereço da Obra</td><td>${escapeHtml(state.parties.workAddress)}</td></tr>
+        ${extraRowsHtml}
+      </table>
+    </div>`
+  });
+
+  blocks.push({
+    kind: 'content',
+    html: `<div class="doc-block doc-title-banner">
+      <h2>${escapeHtml(state.proposal.title)}</h2>
+      <p>${escapeHtml(state.proposal.subtitle)}</p>
+    </div>`
+  });
+
+  state.sections.forEach((sec, sIdx) => {
+    const titlePrefix = state.style.autoNumber ? `${sIdx + 1}. ` : '';
+    blocks.push({
+      kind: 'heading',
+      html: `<div class="doc-section-title">${titlePrefix}${escapeHtml(sec.title)}</div>`
+    });
+
+    sec.blocks.forEach(blk => {
+      if (blk.type === 'pagebreak') {
+        blocks.push({ kind: 'pagebreak', html: '' });
+      } else if (blk.type === 'subtitle') {
+        blocks.push({ kind: 'heading', html: `<div class="doc-subtitle">${blk.text}</div>` });
+      } else if (blk.type === 'paragraph') {
+        blocks.push({ kind: 'content', html: `<div class="doc-block doc-p" style="${justStyle}">${replaceVars(blk.text)}</div>` });
+      } else if (blk.type === 'callout') {
+        blocks.push({ kind: 'content', html: `<div class="doc-block doc-callout">${replaceVars(blk.text)}</div>` });
+      } else if (blk.type === 'ul' || blk.type === 'ol') {
+        const tag = blk.type;
+        const itemsHtml = (blk.items || []).map(i => `<li style="${justStyle}">${replaceVars(i)}</li>`).join('');
+        blocks.push({ kind: 'content', html: `<div class="doc-block"><${tag} class="doc-list">${itemsHtml}</${tag}></div>` });
+      } else if (blk.type === 'table') {
+        const rows = blk.rows || [];
+        let t = `<div class="doc-block"><table class="doc-table">`;
+        rows.forEach((r, rIdx) => {
+          const cellTag = rIdx === 0 ? 'th' : 'td';
+          t += `<tr>${r.map(c => `<${cellTag}>${escapeHtml(c)}</${cellTag}>`).join('')}</tr>`;
+        });
+        t += `</table></div>`;
+        blocks.push({ kind: 'content', html: t });
+      } else if (blk.type === 'commercial') {
+        blocks.push({
+          kind: 'content',
+          html: `<div class="doc-block doc-commercial-box">
+            <p class="doc-p" style="${justStyle}">Os valores referem-se exclusivamente aos serviços da ${escapeHtml(state.company.name)} descritos neste documento.</p>
+            <p class="doc-p"><b>Valor:</b> ${formatBRL(gross)} (${valorPorExtensoBRL(gross)}).</p>
+            <p class="doc-p"><b>DESCONTO CONCEDIDO:</b> ${disc}% (${inteiroPorExtenso(Math.floor(disc))} por cento).</p>
+            <p class="doc-p doc-commercial-highlight">Valor final: ${formatBRL(finalVal)} (${valorPorExtensoBRL(finalVal)}).</p>
+          </div>`
+        });
+      } else if (blk.type === 'mobilization') {
+        blocks.push({
+          kind: 'content',
+          html: `<div class="doc-block"><ul class="doc-list">
+            <li><b>Deslocamento Fortaleza – Missão Velha – Fortaleza:</b> ${escapeHtml(state.mobilization.travel)};</li>
+            <li><b>Hospedagem:</b> ${escapeHtml(state.mobilization.lodging)};</li>
+            <li><b>Alimentação:</b> ${escapeHtml(state.mobilization.food)}.</li>
+          </ul></div>`
+        });
+      } else if (blk.type === 'payment') {
+        const items = state.installments.map(it => {
+          const v = finalVal * ((Number(it.pct) || 0) / 100);
+          return `<li><b>${it.pct}%</b> (${formatBRL(v)}) ${escapeHtml(it.desc)}</li>`;
+        }).join('');
+        blocks.push({ kind: 'content', html: `<div class="doc-block"><ul class="doc-list">${items}</ul></div>` });
+      } else if (blk.type === 'validity') {
+        blocks.push({
+          kind: 'content',
+          html: `<div class="doc-block doc-p" style="${justStyle}">Esta proposta possui validade de <b>${String(state.commercial.validityDays).padStart(2,'0')} (${inteiroPorExtenso(state.commercial.validityDays)}) dias</b> a contar da data de sua emissão (válida até <b>${getValidityDateStr()}</b>).</div>`
+        });
+      }
+    });
+  });
+
+  const sigImg = state.signature.image ? `<img class="doc-sig-img" src="${state.signature.image}" alt="Assinatura">` : '';
+  const contractorLabel = state.parties.contractor.trim() ? escapeHtml(state.parties.contractor) : 'Contratante';
+  blocks.push({
+    kind: 'content',
+    html: `<div class="doc-block doc-sig-grid">
+      <div class="doc-sig-col">
+        <div class="doc-sig-top-space">${sigImg}</div>
+        <div>
+          <div class="doc-sig-line"></div>
+          <b>${escapeHtml(state.signature.name)}</b><br>
+          ${escapeHtml(state.signature.role)}<br>
+          ${state.signature.phone ? `Mob. ${escapeHtml(state.signature.phone)}<br>` : ''}
+          ${state.signature.email ? `${escapeHtml(state.signature.email)}` : ''}
+        </div>
+      </div>
+      <div class="doc-sig-col">
+        <div class="doc-sig-top-space"></div>
+        <div>
+          <div class="doc-sig-line"></div>
+          <b>Aprovada por:</b> ${contractorLabel}<br>
+          ${escapeHtml(state.signature.city)}, ${escapeHtml(state.signature.dateLine)}
+        </div>
+      </div>
+    </div>`
+  });
+
+  return blocks;
+}
+
+/* CABEÇALHO, RODAPÉ E MARCA D'ÁGUA */
+function buildHeaderHtml(pageNum) {
+  if (!state.header.enabled) return '';
+  if (state.header.pages === 'first' && pageNum > 1) return '';
+  const imgSrc = state.header.image || state.header.imageUrl;
+  const bleedClass = state.header.widthMode === 'full' ? 'full-bleed' : '';
+  const divHtml = state.header.divider ? `<div class="a4-header-divider"></div>` : '';
+
+  if (state.header.mode === 'image' && imgSrc) {
+    return `<div class="a4-header">
+      <div class="a4-header-inner ${bleedClass}" style="justify-content:${state.header.align};">
+        <img src="${imgSrc}" style="width:${state.header.widthMode==='full'?'100%':'auto'};height:100%;object-fit:${state.header.fit};" alt="Cabeçalho">
+      </div>
+      ${divHtml}
+    </div>`;
+  }
+
+  return `<div class="a4-header">
+    <div class="a4-header-inner">
+      <div class="a4-header-text">
+        <div class="gsm-brand-box">
+          <div class="gsm-logo-badge">GSM</div>
+          <div>
+            <div class="gsm-brand-title">${escapeHtml(state.company.name)}</div>
+            <div class="gsm-brand-sub">${escapeHtml(state.header.slogan)}</div>
+          </div>
+        </div>
+        <div class="a4-header-company-info">
+          <b>CNPJ:</b> ${escapeHtml(state.company.cnpj)}<br>
+          ${escapeHtml(state.company.street)}, Nº ${escapeHtml(state.company.number)}, ${escapeHtml(state.company.comp)}<br>
+          ${escapeHtml(state.company.district)}, ${escapeHtml(state.company.cityState)} – CEP: ${escapeHtml(state.company.cep)}
+        </div>
+      </div>
+    </div>
+    ${divHtml}
+  </div>`;
+}
+
+function buildFooterHtml(pageNum, totalPages) {
+  if (!state.footer.enabled) return '';
+  if (state.footer.pages === 'first' && pageNum > 1) return '';
+  const imgSrc = state.footer.image || state.footer.imageUrl;
+  const bleedClass = state.footer.widthMode === 'full' ? 'full-bleed' : '';
+  const divHtml = state.footer.divider ? `<div class="a4-footer-divider"></div>` : '';
+  const textProcessed = escapeHtml(state.footer.text)
+    .replace(/\{pagina\}/g, pageNum)
+    .replace(/\{total\}/g, totalPages);
+
+  if (state.footer.mode === 'image' && imgSrc) {
+    return `<div class="a4-footer">
+      ${divHtml}
+      <div class="a4-footer-inner ${bleedClass}">
+        <img src="${imgSrc}" style="width:${state.footer.widthMode==='full'?'100%':'auto'};object-fit:${state.footer.fit};" alt="Rodapé">
+        <div class="a4-page-num" style="margin-top:2px;">Página ${pageNum} de ${totalPages}</div>
+      </div>
+    </div>`;
+  }
+
+  return `<div class="a4-footer">
+    ${divHtml}
+    <div class="a4-footer-inner">
+      <div class="a4-footer-row">
+        <span style="text-align:left;flex:1">${textProcessed}</span>
+        ${!state.footer.text.includes('{pagina}') ? `<span class="a4-page-num">Página ${pageNum} de ${totalPages}</span>` : ''}
+      </div>
+    </div>
+  </div>`;
+}
+
+function buildWatermarkHtml(pageNum) {
+  if (!state.watermark.enabled) return '';
+  if (state.watermark.pages === 'first' && pageNum > 1) return '';
+  const op = Math.max(0, Math.min(100, Number(state.watermark.opacity) || 10)) / 100;
+  const rot = Number(state.watermark.rotation) || -45;
+  const scale = Number(state.watermark.scale) || 1;
+  const size = Number(state.watermark.size) || 60;
+
+  let itemHtml = '';
+  if (state.watermark.type === 'image' && state.watermark.image) {
+    itemHtml = `<img src="${state.watermark.image}" style="width:${size * 3}px;opacity:${op};transform:scale(${scale});">`;
+  } else {
+    itemHtml = `<span style="font-size:${size}px;color:${state.watermark.color};opacity:${op};font-weight:800;letter-spacing:2px;">${escapeHtml(state.watermark.text)}</span>`;
+  }
+
+  if (state.watermark.tile) {
+    const tiles = new Array(18).fill(`<div style="transform:rotate(${rot}deg) scale(${scale});">${itemHtml}</div>`).join('');
+    return `<div class="a4-watermark"><div class="wm-tile">${tiles}</div></div>`;
+  }
+  return `<div class="a4-watermark">
+    <div class="wm-single" style="left:${state.watermark.posX}%;top:${state.watermark.posY}%;transform:translate(-50%,-50%) rotate(${rot}deg) scale(${scale});">
+      ${itemHtml}
+    </div>
+  </div>`;
+}
+
+/* PAGINAÇÃO AUTOMÁTICA */
+function applyCssVars() {
+  const r = document.documentElement.style;
+  r.setProperty('--doc-primary', state.style.primaryColor);
+  r.setProperty('--doc-secondary', state.style.secondaryColor);
+  r.setProperty('--doc-font', state.style.fontFamily);
+  r.setProperty('--doc-font-size', state.style.fontSize + 'pt');
+  r.setProperty('--doc-line-height', state.style.lineHeight);
+  r.setProperty('--doc-header-h', state.style.headerHeight + 'mm');
+  r.setProperty('--doc-footer-h', state.style.footerHeight + 'mm');
+  r.setProperty('--doc-margin-x', state.style.marginX + 'mm');
+  r.setProperty('--doc-gap-y', state.style.gapY + 'mm');
+  r.setProperty('--doc-divider-color', state.style.dividerColor);
+  r.setProperty('--doc-divider-w', state.style.dividerWidth + 'px');
+  r.setProperty('--doc-zoom', zoom);
+}
+
+function render() {
+  applyCssVars();
+  const blocks = buildFlowBlocks();
+  const measure = document.getElementById('measure-container');
+  const usableW = 210 - (Number(state.style.marginX) || 20) * 2;
+  const usableH_mm = 297 - (Number(state.style.headerHeight) || 30) - (Number(state.style.footerHeight) || 20) - (Number(state.style.gapY) || 5) * 2;
+
+  measure.style.width = usableW + 'mm';
+  measure.style.fontFamily = state.style.fontFamily;
+  measure.style.fontSize = state.style.fontSize + 'pt';
+  measure.style.lineHeight = state.style.lineHeight;
+
+  measure.innerHTML = `<div style="height:${usableH_mm}mm;width:1px;"></div>`;
+  const maxPagePx = measure.firstChild.getBoundingClientRect().height;
+  measure.innerHTML = '';
+
+  const pages = [[]];
+  let currentH = 0;
+
+  const heights = blocks.map(b => {
+    if (b.kind === 'pagebreak') return 0;
+    measure.innerHTML = b.html;
+    const h = measure.firstElementChild.getBoundingClientRect().height + 6;
+    return h;
+  });
+  measure.innerHTML = '';
+
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i];
+    if (b.kind === 'pagebreak') {
+      if (pages[pages.length - 1].length > 0) {
+        pages.push([]);
+        currentH = 0;
+      }
+      continue;
+    }
+    const h = heights[i];
+    const nextH = (b.kind === 'heading' && i + 1 < blocks.length && blocks[i + 1].kind !== 'pagebreak') ? heights[i + 1] : 0;
+    const requiredH = b.kind === 'heading' ? h + Math.min(nextH, maxPagePx * 0.4) : h;
+
+    if (currentH > 0 && currentH + requiredH > maxPagePx) {
+      pages.push([]);
+      currentH = 0;
+    }
+    pages[pages.length - 1].push(b.html);
+    currentH += h;
+  }
+
+  const wrapper = document.getElementById('pages-wrapper');
+  const total = pages.length;
+  wrapper.innerHTML = pages.map((pageBlocks, idx) => {
+    const pNum = idx + 1;
+    return `<div class="a4-page ${showGuides ? 'show-guides' : ''}">
+      ${buildWatermarkHtml(pNum)}
+      ${buildHeaderHtml(pNum)}
+      <div class="a4-body">
+        <div class="a4-body-inner">${pageBlocks.join('')}</div>
+      </div>
+      ${buildFooterHtml(pNum, total)}
+    </div>`;
+  }).join('');
+
+  document.getElementById('page-count-badge').textContent = `${total} ${total === 1 ? 'página' : 'páginas'}`;
+}
+
+/* CONTROLES GERAIS */
+function setZoom(val) {
+  zoom = Math.max(0.5, Math.min(1.5, Math.round(val * 100) / 100));
+  document.getElementById('zoom-slider').value = Math.round(zoom * 100);
+  document.getElementById('zoom-label').textContent = Math.round(zoom * 100) + '%';
+  document.documentElement.style.setProperty('--doc-zoom', zoom);
+}
+function toggleGuides(checked) {
+  showGuides = checked;
+  render();
+}
+
+function duplicateVersion() {
+  const m = String(state.proposal.version || 'V1.0').match(/^(.*?)(\d+)$/);
+  if (m) state.proposal.version = m[1] + (parseInt(m[2], 10) + 1);
+  else state.proposal.version = state.proposal.version + '.1';
+  currentCloudId = null;
+  saveState();
+  syncInputsFromState();
+  render();
+}
+function newProposal() {
+  if (!confirm('Criar uma proposta em branco mantendo as configurações visuais?')) return;
+  const style = state.style, header = state.header, footer = state.footer, watermark = state.watermark, company = state.company;
+  state = defaultData();
+  state.company = company; state.style = style; state.header = header; state.footer = footer; state.watermark = watermark;
+  state.proposal.number = 'PROP. GSM Nº ';
+  state.proposal.version = 'V1.0';
+  state.sections = [{ title: 'APRESENTAÇÃO', blocks: [{ type: 'paragraph', text: 'Descreva aqui a apresentação da proposta.' }] }];
+  currentCloudId = null;
+  saveState();
+  initUI();
+}
+function resetDefault() {
+  if (!confirm('Restaurar o modelo padrão GSM Tecnol / CSATINVEST?')) return;
+  state = defaultData();
+  currentCloudId = null;
+  saveState();
+  initUI();
+}
+
+/* EXPORTAR / IMPORTAR */
+function downloadFile(filename, content, mime) {
+  const blob = new Blob([content], { type: mime });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+function exportJSON() {
+  downloadFile(`proposta-${state.proposal.version || 'v1'}.json`, JSON.stringify(state, null, 2), 'application/json');
+}
+function importJSON(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    try {
+      state = normalizeState(JSON.parse(ev.target.result));
+      currentCloudId = null;
+      saveState();
+      initUI();
+      alert('Projeto importado com sucesso!');
+    } catch (err) {
+      alert('Arquivo JSON inválido.');
+    }
+  };
+  reader.readAsText(file);
+}
+function exportHTML() {
+  const css = document.querySelector('style').innerHTML;
+  const body = document.getElementById('pages-wrapper').innerHTML;
+  const doc = `<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${escapeHtml(state.proposal.number)}</title><style>${css} body{background:#fff;padding:0;margin:0;}</style></head><body><div class="pages-wrapper" style="transform:none">${body}</div></body></html>`;
+  downloadFile(`proposta-${state.proposal.version || 'v1'}.html`, doc, 'text/html');
+}
+
+/* MODELOS SALVOS LOCALMENTE */
+function getTemplates() {
+  try { return JSON.parse(localStorage.getItem(TEMPLATES_KEY) || '[]'); } catch { return []; }
+}
+function saveTemplate() {
+  const name = document.getElementById('template-name').value.trim();
+  if (!name) return alert('Informe um nome para o modelo.');
+  const list = getTemplates();
+  list.push({ name, date: new Date().toLocaleDateString('pt-BR'), data: state });
+  localStorage.setItem(TEMPLATES_KEY, JSON.stringify(list));
+  document.getElementById('template-name').value = '';
+  renderTemplatesList();
+}
+function loadTemplate(idx) {
+  const list = getTemplates();
+  if (!list[idx]) return;
+  state = normalizeState(JSON.parse(JSON.stringify(list[idx].data)));
+  currentCloudId = null;
+  saveState();
+  initUI();
+}
+function deleteTemplate(idx) {
+  const list = getTemplates();
+  list.splice(idx, 1);
+  localStorage.setItem(TEMPLATES_KEY, JSON.stringify(list));
+  renderTemplatesList();
+}
+function renderTemplatesList() {
+  const list = getTemplates();
+  const el = document.getElementById('templates-list');
+  if (!list.length) {
+    el.innerHTML = '<div class="help-text">Nenhum modelo salvo ainda.</div>';
+    return;
+  }
+  el.innerHTML = list.map((t, idx) => `
+    <div class="block-item" style="display:flex;justify-content:space-between;align-items:center;">
+      <div><strong>${escapeHtml(t.name)}</strong><div class="help-text">Salvo em ${t.date}</div></div>
+      <div style="display:flex;gap:4px">
+        <button class="btn btn-sm btn-primary" onclick="loadTemplate(${idx})">Carregar</button>
+        <button class="btn btn-sm btn-danger" onclick="deleteTemplate(${idx})">×</button>
+      </div>
+    </div>`).join('');
+}
+
+/* =========================================================
+   INTEGRAÇÃO SUPABASE (API REST NATIVA, 100% SEM CDN)
+   ========================================================= */
+function getSbConfig() {
+  try { return JSON.parse(localStorage.getItem(SB_CFG_KEY) || '{}'); } catch { return {}; }
+}
+function getSbSession() {
+  try { return JSON.parse(localStorage.getItem(SB_SESSION_KEY) || 'null'); } catch { return null; }
+}
+function saveSupabaseConfig() {
+  const url = document.getElementById('sb-url').value.trim().replace(/\/+$/, '');
+  const key = document.getElementById('sb-key').value.trim();
+  if (!url || !key) return sbMsg('Preencha a URL e a Anon Key do Supabase.', true);
+  localStorage.setItem(SB_CFG_KEY, JSON.stringify({ url, key }));
+  sbMsg('Chaves do Supabase salvas com sucesso.', false);
+}
+function toggleKeyVisibility() {
+  const inp = document.getElementById('sb-key');
+  inp.type = inp.type === 'password' ? 'text' : 'password';
+}
+function sbMsg(text, isError) {
+  const el = document.getElementById('sb-msg');
+  el.style.color = isError ? '#dc2626' : '#15803d';
+  el.textContent = text;
+}
+function updateSbUI() {
+  const cfg = getSbConfig();
+  if (cfg.url) document.getElementById('sb-url').value = cfg.url;
+  if (cfg.key) document.getElementById('sb-key').value = cfg.key;
+
+  const session = getSbSession();
+  const status = document.getElementById('sb-auth-status');
+  const loginBox = document.getElementById('sb-login-box');
+  const loggedBox = document.getElementById('sb-logged-box');
+  if (session && session.access_token) {
+    status.className = 'status-pill status-on';
+    status.textContent = 'Conectado';
+    loginBox.style.display = 'none';
+    loggedBox.style.display = 'block';
+    document.getElementById('sb-user-email').textContent = session.user?.email || 'Colaborador';
+  } else {
+    status.className = 'status-pill status-off';
+    status.textContent = 'Desconectado';
+    loginBox.style.display = 'block';
+    loggedBox.style.display = 'none';
+  }
+}
+
+async function sbSignIn() {
+  const cfg = getSbConfig();
+  if (!cfg.url || !cfg.key) return sbMsg('Salve primeiro a URL e a Anon Key.', true);
+  const email = document.getElementById('sb-email').value.trim();
+  const password = document.getElementById('sb-password').value;
+  if (!email || !password) return sbMsg('Informe e-mail e senha.', true);
+
+  try {
+    const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=password`, {
+      method: 'POST',
+      headers: { 'apikey': cfg.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) return sbMsg(data.error_description || data.msg || 'Falha no login.', true);
+    localStorage.setItem(SB_SESSION_KEY, JSON.stringify(data));
+    sbMsg('Login realizado com sucesso!', false);
+    updateSbUI();
+    sbListProposals();
+  } catch (e) {
+    sbMsg('Erro de conexão com o Supabase.', true);
+  }
+}
+
+async function sbSignUp() {
+  const cfg = getSbConfig();
+  if (!cfg.url || !cfg.key) return sbMsg('Salve primeiro a URL e a Anon Key.', true);
+  const email = document.getElementById('sb-email').value.trim();
+  const password = document.getElementById('sb-password').value;
+  if (!email || !password) return sbMsg('Informe e-mail e senha.', true);
+
+  try {
+    const res = await fetch(`${cfg.url}/auth/v1/signup`, {
+      method: 'POST',
+      headers: { 'apikey': cfg.key, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password })
+    });
+    const data = await res.json();
+    if (!res.ok) return sbMsg(data.msg || data.error_description || 'Erro ao criar conta.', true);
+    sbMsg('Conta criada! Se exigir confirmação por e-mail, verifique sua caixa de entrada.', false);
+  } catch (e) {
+    sbMsg('Erro de conexão com o Supabase.', true);
+  }
+}
+
+function sbSignOut() {
+  localStorage.removeItem(SB_SESSION_KEY);
+  document.getElementById('sb-cloud-list').innerHTML = '<div class="help-text">Faça login para visualizar e sincronizar propostas na nuvem.</div>';
+  sbMsg('Você saiu da sua conta.', false);
+  updateSbUI();
+}
+
+async function sbSaveProposal() {
+  const cfg = getSbConfig();
+  const session = getSbSession();
+  if (!cfg.url || !cfg.key || !session?.access_token) return sbMsg('Faça login no Supabase para salvar.', true);
+
+  const payload = {
+    numero: state.proposal.number || '',
+    versao: state.proposal.version || '',
+    contratante: state.parties.contractor || '',
+    titulo: state.proposal.title || '',
+    dados: state
+  };
+
+  try {
+    let url = `${cfg.url}/rest/v1/propostas`;
+    let method = 'POST';
+    if (currentCloudId) {
+      url += `?id=eq.${encodeURIComponent(currentCloudId)}`;
+      method = 'PATCH';
+    } else {
+      payload.user_id = session.user?.id;
+    }
+
+    const res = await fetch(url, {
+      method,
+      headers: {
+        'apikey': cfg.key,
+        'Authorization': `Bearer ${session.access_token}`,
+        'Content-Type': 'application/json',
+        'Prefer': 'return=representation'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await res.json();
+    if (!res.ok) return sbMsg(data.message || 'Erro ao salvar na nuvem.', true);
+    if (Array.isArray(data) && data[0]?.id) currentCloudId = data[0].id;
+    sbMsg('Proposta sincronizada na nuvem com sucesso!', false);
+    sbListProposals();
+  } catch (e) {
+    sbMsg('Erro de conexão ao salvar.', true);
+  }
+}
+
+async function sbListProposals() {
+  const cfg = getSbConfig();
+  const session = getSbSession();
+  const listEl = document.getElementById('sb-cloud-list');
+  if (!cfg.url || !cfg.key || !session?.access_token) return;
+
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/propostas?select=id,numero,versao,contratante,titulo,updated_at,dados&order=updated_at.desc`, {
+      headers: {
+        'apikey': cfg.key,
+        'Authorization': `Bearer ${session.access_token}`
+      }
+    });
+    const rows = await res.json();
+    if (!res.ok) return sbMsg(rows.message || 'Erro ao listar propostas.', true);
+
+    if (!rows.length) {
+      listEl.innerHTML = '<div class="help-text">Nenhuma proposta salva na nuvem ainda.</div>';
+      return;
+    }
+    window._sbRows = rows;
+    listEl.innerHTML = rows.map((r, idx) => `
+      <div class="block-item" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <div style="min-width:0;">
+          <strong style="font-size:12px;">${escapeHtml(r.numero)} ${escapeHtml(r.versao)}</strong>
+          <div class="help-text">${escapeHtml(r.contratante || 'Sem contratante')}</div>
+          <div class="help-text">Atualizado em ${new Date(r.updated_at).toLocaleString('pt-BR')}</div>
+        </div>
+        <div style="display:flex;gap:4px;flex-shrink:0;">
+          <button class="btn btn-sm btn-primary" onclick="sbLoadProposal(${idx})">Abrir</button>
+          <button class="btn btn-sm btn-danger" onclick="sbDeleteProposal('${r.id}')">×</button>
+        </div>
+      </div>`).join('');
+  } catch (e) {
+    sbMsg('Erro ao carregar lista da nuvem.', true);
+  }
+}
+
+function sbLoadProposal(idx) {
+  const row = (window._sbRows || [])[idx];
+  if (!row) return;
+  currentCloudId = row.id;
+  state = normalizeState(row.dados);
+  saveState();
+  initUI();
+  sbMsg(`Proposta ${row.numero} ${row.versao} carregada da nuvem.`, false);
+}
+
+async function sbDeleteProposal(id) {
+  if (!confirm('Excluir esta proposta da nuvem?')) return;
+  const cfg = getSbConfig();
+  const session = getSbSession();
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/propostas?id=eq.${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: {
+        'apikey': cfg.key,
+        'Authorization': `Bearer ${session.access_token}`
+      }
+    });
+    if (!res.ok) return sbMsg('Erro ao excluir proposta.', true);
+    if (currentCloudId === id) currentCloudId = null;
+    sbMsg('Proposta excluída da nuvem.', false);
+    sbListProposals();
+  } catch (e) {
+    sbMsg('Erro de conexão ao excluir.', true);
+  }
+}
+
+function initUI() {
+  syncInputsFromState();
+  attachBindings();
+  renderPartyExtraFields();
+  renderInstallmentsEditor();
+  renderSectionsEditor();
+  renderTemplatesList();
+  updateSbUI();
+  render();
+}
+
+window.addEventListener('DOMContentLoaded', initUI);
+</script>
+</body>
+</html>

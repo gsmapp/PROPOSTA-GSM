@@ -1166,7 +1166,8 @@
       <div class="group">
         <h3 class="group-title">Salvar Modelo Atual</h3>
         <div class="field"><label>Nome do Modelo</label><input type="text" id="template-name" placeholder="Ex.: Comissionamento Cat. 2"></div>
-        <button class="btn btn-primary" onclick="saveTemplate()">Salvar como Modelo</button>
+        <button class="btn btn-primary" onclick="saveTemplate()">Salvar / Sobrescrever Modelo</button>
+        <div class="help-text">Modelos com o mesmo nome sobrescrevem o existente para evitar duplicatas.</div>
       </div>
       <div class="group">
         <h3 class="group-title">Modelos Salvos (Local)</h3>
@@ -1190,7 +1191,6 @@
           <button class="btn btn-primary btn-sm" onclick="saveSupabaseConfig()">Salvar Chaves</button>
           <button class="btn btn-sm" onclick="toggleKeyVisibility()">Mostrar/Ocultar Chave</button>
         </div>
-        <div class="help-text">Apenas as chaves e a sessão ficam no navegador; não há salvamento automático local de rascunho.</div>
       </div>
 
       <div class="group">
@@ -1222,7 +1222,7 @@
       <div class="group">
         <h3 class="group-title">Sincronização na Nuvem</h3>
         <div class="help-text" style="margin-bottom:8px;">
-          Sincroniza automaticamente <b>5s após a última digitação</b> quando conectado.
+          Salva localmente e sincroniza com o Supabase <b>5s após a última digitação</b>, sobrescrevendo propostas com o mesmo Nº e Versão.
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
           <button class="btn btn-success btn-sm" onclick="sbSaveProposal(false)">Sincronizar Agora</button>
@@ -1246,7 +1246,7 @@
         <button class="btn btn-sm" onclick="setZoom(zoom + 0.1)">+</button>
       </div>
       <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-        <span id="top-sync-status" class="sync-badge">Supabase: aguardando edição</span>
+        <span id="top-sync-status" class="sync-badge">Local + Supabase: pronto</span>
         <label class="inline-check" style="color:#fff;margin:0">
           <input type="checkbox" id="toggle-guides" onchange="toggleGuides(this.checked)"> Mostrar guias de margem
         </label>
@@ -1262,6 +1262,7 @@
 <div id="measure-container"></div>
 
 <script>
+const AUTOSAVE_KEY = 'gsm_proposta_autosave_v1';
 const TEMPLATES_KEY = 'gsm_proposta_templates_v1';
 const SB_CFG_KEY = 'gsm_supabase_cfg_v1';
 const SB_SESSION_KEY = 'gsm_supabase_session_v1';
@@ -1539,10 +1540,42 @@ function normalizeState(raw) {
   return merged;
 }
 
-let state = defaultData();
+function loadInitialState() {
+  try {
+    const saved = localStorage.getItem(AUTOSAVE_KEY);
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (parsed && typeof parsed === 'object') {
+        if (parsed.cloudId) currentCloudId = parsed.cloudId;
+        return normalizeState(parsed.data || parsed);
+      }
+    }
+  } catch (e) {}
+  return defaultData();
+}
 
-/* NOTIFICA EDIÇÃO: APENAS AGENDA SINCRONIZAÇÃO 5s APÓS A ÚLTIMA DIGITAÇÃO */
+let state = loadInitialState();
+
+function saveLocalAutosave() {
+  try {
+    localStorage.setItem(AUTOSAVE_KEY, JSON.stringify({
+      cloudId: currentCloudId,
+      updatedAt: Date.now(),
+      data: state
+    }));
+  } catch (e) {}
+}
+
+function getProposalIdentityKey(numero, versao, titulo) {
+  const n = String(numero || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const v = String(versao || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (n || v) return `${n}__${v}`;
+  return `titulo__${String(titulo || '').trim().toLowerCase().replace(/\s+/g, ' ')}`;
+}
+
+/* NOTIFICA EDIÇÃO: SALVA LOCAL E AGENDA SINCRONIZAÇÃO 5s APÓS A ÚLTIMA DIGITAÇÃO */
 function onUserEdit() {
+  saveLocalAutosave();
   scheduleAutoSync();
 }
 
@@ -1558,12 +1591,12 @@ function scheduleAutoSync() {
   if (autoSyncCountdownInterval) clearInterval(autoSyncCountdownInterval);
 
   autoSyncTargetTime = Date.now() + AUTOSYNC_DELAY_MS;
-  setTopSyncBadge('pending', 'Supabase: editando (sincroniza em 5s)...');
+  setTopSyncBadge('pending', 'Local salvo • Supabase em 5s...');
 
   autoSyncCountdownInterval = setInterval(() => {
     const rem = Math.max(0, Math.ceil((autoSyncTargetTime - Date.now()) / 1000));
     if (rem > 0 && !isSavingCloud) {
-      setTopSyncBadge('pending', `Supabase: sincroniza em ${rem}s...`);
+      setTopSyncBadge('pending', `Local salvo • Supabase em ${rem}s...`);
     }
     if (rem <= 0) {
       clearInterval(autoSyncCountdownInterval);
@@ -1577,10 +1610,11 @@ function scheduleAutoSync() {
       clearInterval(autoSyncCountdownInterval);
       autoSyncCountdownInterval = null;
     }
+    saveLocalAutosave();
     const cfg = getSbConfig();
     const session = getSbSession();
     if (!cfg.url || !cfg.key || !session?.access_token) {
-      setTopSyncBadge('', 'Supabase: desconectado (não sincronizado)');
+      setTopSyncBadge('synced', 'Salvo localmente (Supabase off)');
       return;
     }
     await sbSaveProposal(true);
@@ -2350,12 +2384,14 @@ function newProposal() {
   state.proposal.version = 'V1.0';
   state.sections = [{ title: 'APRESENTAÇÃO', blocks: [{ type: 'paragraph', text: 'Descreva aqui a apresentação da proposta.' }] }];
   currentCloudId = null;
+  saveLocalAutosave();
   initUI();
 }
 function resetDefault() {
   if (!confirm('Restaurar o modelo padrão GSM Tecnol / CSATINVEST?')) return;
   state = defaultData();
   currentCloudId = null;
+  saveLocalAutosave();
   initUI();
 }
 
@@ -2379,6 +2415,7 @@ function importJSON(e) {
     try {
       state = normalizeState(JSON.parse(ev.target.result));
       currentCloudId = null;
+      saveLocalAutosave();
       initUI();
       alert('Projeto importado com sucesso!');
     } catch (err) {
@@ -2394,7 +2431,7 @@ function exportHTML() {
   downloadFile(`proposta-${state.proposal.version || 'v1'}.html`, doc, 'text/html');
 }
 
-/* MODELOS SALVOS LOCALMENTE */
+/* MODELOS SALVOS LOCALMENTE (SOBRESCREVE POR NOME) */
 function getTemplates() {
   try { return JSON.parse(localStorage.getItem(TEMPLATES_KEY) || '[]'); } catch { return []; }
 }
@@ -2402,7 +2439,14 @@ function saveTemplate() {
   const name = document.getElementById('template-name').value.trim();
   if (!name) return alert('Informe um nome para o modelo.');
   const list = getTemplates();
-  list.push({ name, date: new Date().toLocaleDateString('pt-BR'), data: state });
+  const normName = name.toLowerCase().replace(/\s+/g, ' ');
+  const existingIdx = list.findIndex(t => String(t.name || '').trim().toLowerCase().replace(/\s+/g, ' ') === normName);
+  const entry = { name, date: new Date().toLocaleDateString('pt-BR'), data: state };
+  if (existingIdx >= 0) {
+    list[existingIdx] = entry;
+  } else {
+    list.push(entry);
+  }
   localStorage.setItem(TEMPLATES_KEY, JSON.stringify(list));
   document.getElementById('template-name').value = '';
   renderTemplatesList();
@@ -2412,6 +2456,7 @@ function loadTemplate(idx) {
   if (!list[idx]) return;
   state = normalizeState(JSON.parse(JSON.stringify(list[idx].data)));
   currentCloudId = null;
+  saveLocalAutosave();
   initUI();
 }
 function deleteTemplate(idx) {
@@ -2478,14 +2523,14 @@ function updateSbUI() {
     loggedBox.style.display = 'block';
     document.getElementById('sb-user-email').textContent = session.user?.email || 'Colaborador';
     if (!autoSyncTimer && !isSavingCloud) {
-      setTopSyncBadge('', 'Supabase: conectado');
+      setTopSyncBadge('synced', 'Local salvo • Supabase conectado');
     }
   } else {
     status.className = 'status-pill status-off';
     status.textContent = 'Desconectado';
     loginBox.style.display = 'block';
     loggedBox.style.display = 'none';
-    setTopSyncBadge('', 'Supabase: desconectado');
+    setTopSyncBadge('synced', 'Local salvo • Supabase off');
   }
 }
 
@@ -2549,7 +2594,27 @@ function sbSignOut() {
   updateSbUI();
 }
 
+async function findExistingCloudProposalId(cfg, session, numero, versao, titulo) {
+  const targetKey = getProposalIdentityKey(numero, versao, titulo);
+  let url = `${cfg.url}/rest/v1/propostas?select=id,numero,versao,titulo,updated_at&order=updated_at.desc`;
+  if (session.user?.id) {
+    url += `&user_id=eq.${encodeURIComponent(session.user.id)}`;
+  }
+  const res = await fetch(url, {
+    headers: {
+      'apikey': cfg.key,
+      'Authorization': `Bearer ${session.access_token}`
+    }
+  });
+  if (!res.ok) return null;
+  const rows = await res.json();
+  if (!Array.isArray(rows) || !rows.length) return null;
+  const match = rows.find(r => getProposalIdentityKey(r.numero, r.versao, r.titulo) === targetKey);
+  return match ? match.id : null;
+}
+
 async function sbSaveProposal(isAuto = false) {
+  saveLocalAutosave();
   if (isSavingCloud) return;
   if (autoSyncTimer) {
     clearTimeout(autoSyncTimer);
@@ -2563,23 +2628,31 @@ async function sbSaveProposal(isAuto = false) {
   const cfg = getSbConfig();
   const session = getSbSession();
   if (!cfg.url || !cfg.key || !session?.access_token) {
-    if (!isAuto) sbMsg('Faça login no Supabase para salvar.', true);
-    setTopSyncBadge('', 'Supabase: desconectado');
+    if (!isAuto) sbMsg('Salvo localmente. Faça login no Supabase para sincronizar na nuvem.', true);
+    setTopSyncBadge('synced', 'Salvo localmente (Supabase off)');
     return;
   }
 
   isSavingCloud = true;
   setTopSyncBadge('syncing', 'Supabase: sincronizando...');
 
+  const numero = state.proposal.number || '';
+  const versao = state.proposal.version || '';
+  const titulo = state.proposal.title || '';
+
   const payload = {
-    numero: state.proposal.number || '',
-    versao: state.proposal.version || '',
+    numero,
+    versao,
     contratante: state.parties.contractor || '',
-    titulo: state.proposal.title || '',
+    titulo,
     dados: state
   };
 
   try {
+    if (!currentCloudId) {
+      currentCloudId = await findExistingCloudProposalId(cfg, session, numero, versao, titulo);
+    }
+
     let url = `${cfg.url}/rest/v1/propostas`;
     let method = 'POST';
     if (currentCloudId) {
@@ -2607,9 +2680,10 @@ async function sbSaveProposal(isAuto = false) {
       return;
     }
     if (Array.isArray(data) && data[0]?.id) currentCloudId = data[0].id;
+    saveLocalAutosave();
     const hora = new Date().toLocaleTimeString('pt-BR');
-    sbMsg(isAuto ? `Sincronizado às ${hora}.` : 'Proposta sincronizada na nuvem com sucesso!', false);
-    setTopSyncBadge('synced', `Supabase: sincronizado às ${hora}`);
+    sbMsg(isAuto ? `Sincronizado (sobrescrito) às ${hora}.` : 'Proposta sincronizada na nuvem com sucesso!', false);
+    setTopSyncBadge('synced', `Sincronizado às ${hora}`);
     sbListProposals();
   } catch (e) {
     sbMsg('Erro de conexão ao salvar.', true);
@@ -2639,8 +2713,26 @@ async function sbListProposals() {
       listEl.innerHTML = '<div class="help-text">Nenhuma proposta salva na nuvem ainda.</div>';
       return;
     }
-    window._sbRows = rows;
-    listEl.innerHTML = rows.map((r, idx) => `
+
+    // Deduplica visualmente por chave de identidade mantendo o mais recente
+    const seenKeys = new Set();
+    const uniqueRows = rows.filter(r => {
+      const k = getProposalIdentityKey(r.numero, r.versao, r.titulo);
+      if (seenKeys.has(k)) return false;
+      seenKeys.add(k);
+      return true;
+    });
+
+    // Vincula automaticamente ao registro existente caso ainda não tenha currentCloudId
+    const currentKey = getProposalIdentityKey(state.proposal.number, state.proposal.version, state.proposal.title);
+    const matched = uniqueRows.find(r => getProposalIdentityKey(r.numero, r.versao, r.titulo) === currentKey);
+    if (matched && !currentCloudId) {
+      currentCloudId = matched.id;
+      saveLocalAutosave();
+    }
+
+    window._sbRows = uniqueRows;
+    listEl.innerHTML = uniqueRows.map((r, idx) => `
       <div class="block-item" style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
         <div style="min-width:0;">
           <strong style="font-size:12px;">${escapeHtml(r.numero)} ${escapeHtml(r.versao)}</strong>
@@ -2662,6 +2754,7 @@ function sbLoadProposal(idx) {
   if (!row) return;
   currentCloudId = row.id;
   state = normalizeState(row.dados);
+  saveLocalAutosave();
   initUI();
   sbMsg(`Proposta ${row.numero} ${row.versao} carregada da nuvem.`, false);
   setTopSyncBadge('synced', 'Supabase: carregado da nuvem');
@@ -2680,7 +2773,10 @@ async function sbDeleteProposal(id) {
       }
     });
     if (!res.ok) return sbMsg('Erro ao excluir proposta.', true);
-    if (currentCloudId === id) currentCloudId = null;
+    if (currentCloudId === id) {
+      currentCloudId = null;
+      saveLocalAutosave();
+    }
     sbMsg('Proposta excluída da nuvem.', false);
     sbListProposals();
   } catch (e) {
@@ -2697,6 +2793,11 @@ function initUI() {
   renderTemplatesList();
   updateSbUI();
   render();
+  const session = getSbSession();
+  const cfg = getSbConfig();
+  if (session?.access_token && cfg.url && cfg.key) {
+    sbListProposals();
+  }
 }
 
 window.addEventListener('DOMContentLoaded', initUI);

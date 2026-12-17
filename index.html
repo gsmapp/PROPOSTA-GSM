@@ -1222,7 +1222,7 @@
       <div class="group">
         <h3 class="group-title">Sincronização na Nuvem</h3>
         <div class="help-text" style="margin-bottom:8px;">
-          Salva localmente e sincroniza com o Supabase <b>5s após a última digitação</b>, sobrescrevendo propostas com o mesmo Nº e Versão.
+          Salva localmente e sincroniza com o Supabase <b>5s após a última digitação</b>, renovando o token JWT automaticamente e sobrescrevendo propostas com o mesmo Nº e Versão.
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
           <button class="btn btn-success btn-sm" onclick="sbSaveProposal(false)">Sincronizar Agora</button>
@@ -1276,6 +1276,7 @@ let autoSyncTimer = null;
 let autoSyncCountdownInterval = null;
 let autoSyncTargetTime = 0;
 let isSavingCloud = false;
+let refreshPromise = null;
 
 function defaultPartyExtraFields() {
   return [
@@ -1613,7 +1614,7 @@ function scheduleAutoSync() {
     saveLocalAutosave();
     const cfg = getSbConfig();
     const session = getSbSession();
-    if (!cfg.url || !cfg.key || !session?.access_token) {
+    if (!cfg.url || !cfg.key || (!session?.access_token && !session?.refresh_token)) {
       setTopSyncBadge('synced', 'Salvo localmente (Supabase off)');
       return;
     }
@@ -2483,7 +2484,7 @@ function renderTemplatesList() {
 }
 
 /* =========================================================
-   INTEGRAÇÃO SUPABASE (API REST NATIVA, 100% SEM CDN)
+   INTEGRAÇÃO SUPABASE (API REST NATIVA + REFRESH JWT)
    ========================================================= */
 function getSbConfig() {
   try { return JSON.parse(localStorage.getItem(SB_CFG_KEY) || '{}'); } catch { return {}; }
@@ -2491,6 +2492,125 @@ function getSbConfig() {
 function getSbSession() {
   try { return JSON.parse(localStorage.getItem(SB_SESSION_KEY) || 'null'); } catch { return null; }
 }
+function saveSbSession(sessionObj) {
+  if (!sessionObj) {
+    localStorage.removeItem(SB_SESSION_KEY);
+    return;
+  }
+  const prev = getSbSession() || {};
+  const merged = {
+    ...prev,
+    ...sessionObj,
+    refresh_token: sessionObj.refresh_token || prev.refresh_token || '',
+    user: sessionObj.user || prev.user || null
+  };
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (merged.expires_in && !merged.expires_at) {
+    merged.expires_at = nowSec + Number(merged.expires_in);
+  }
+  localStorage.setItem(SB_SESSION_KEY, JSON.stringify(merged));
+}
+
+function isTokenNearExpiry(session) {
+  if (!session?.access_token) return true;
+  if (!session.expires_at) return false;
+  const nowSec = Math.floor(Date.now() / 1000);
+  return Number(session.expires_at) - nowSec <= 60;
+}
+
+async function refreshSbSession(force = false) {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    const cfg = getSbConfig();
+    const session = getSbSession();
+    if (!cfg.url || !cfg.key || !session?.refresh_token) return null;
+
+    if (!force && !isTokenNearExpiry(session)) {
+      return session;
+    }
+
+    try {
+      const res = await fetch(`${cfg.url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+          'apikey': cfg.key,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ refresh_token: session.refresh_token })
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.access_token) {
+        return null;
+      }
+      saveSbSession(data);
+      updateSbUI();
+      return getSbSession();
+    } catch (e) {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
+
+async function ensureValidSbSession(forceRefresh = false) {
+  const cfg = getSbConfig();
+  let session = getSbSession();
+  if (!cfg.url || !cfg.key || !session) return null;
+
+  if (forceRefresh || isTokenNearExpiry(session)) {
+    const refreshed = await refreshSbSession(forceRefresh);
+    if (refreshed?.access_token) return refreshed;
+    if (!session.refresh_token || forceRefresh) {
+      saveSbSession(null);
+      updateSbUI();
+      return null;
+    }
+  }
+  return session;
+}
+
+function isJwtExpiredError(res, data) {
+  const msg = String(data?.message || data?.msg || data?.error_description || '').toLowerCase();
+  return res.status === 401 || msg.includes('jwt expired') || msg.includes('invalid jwt') || msg.includes('token is expired');
+}
+
+async function sbFetchWithAuth(url, options = {}) {
+  let session = await ensureValidSbSession(false);
+  if (!session?.access_token) {
+    return { res: null, data: { message: 'Sessão expirada. Faça login novamente no Supabase.' }, session: null };
+  }
+
+  const doRequest = async (tok) => {
+    const headers = {
+      ...(options.headers || {}),
+      'Authorization': `Bearer ${tok}`
+    };
+    const res = await fetch(url, { ...options, headers });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch (e) {
+      data = null;
+    }
+    return { res, data };
+  };
+
+  let attempt = await doRequest(session.access_token);
+  if (attempt.res && isJwtExpiredError(attempt.res, attempt.data)) {
+    session = await ensureValidSbSession(true);
+    if (!session?.access_token) {
+      return { res: attempt.res, data: { message: 'JWT expirado. Faça login novamente.' }, session: null };
+    }
+    attempt = await doRequest(session.access_token);
+  }
+
+  return { res: attempt.res, data: attempt.data, session };
+}
+
 function saveSupabaseConfig() {
   const url = document.getElementById('sb-url').value.trim().replace(/\/+$/, '');
   const key = document.getElementById('sb-key').value.trim();
@@ -2516,7 +2636,7 @@ function updateSbUI() {
   const status = document.getElementById('sb-auth-status');
   const loginBox = document.getElementById('sb-login-box');
   const loggedBox = document.getElementById('sb-logged-box');
-  if (session && session.access_token) {
+  if (session && (session.access_token || session.refresh_token)) {
     status.className = 'status-pill status-on';
     status.textContent = 'Conectado';
     loginBox.style.display = 'none';
@@ -2549,7 +2669,7 @@ async function sbSignIn() {
     });
     const data = await res.json();
     if (!res.ok) return sbMsg(data.error_description || data.msg || 'Falha no login.', true);
-    localStorage.setItem(SB_SESSION_KEY, JSON.stringify(data));
+    saveSbSession(data);
     sbMsg('Login realizado com sucesso!', false);
     updateSbUI();
     sbListProposals();
@@ -2588,7 +2708,7 @@ function sbSignOut() {
     clearInterval(autoSyncCountdownInterval);
     autoSyncCountdownInterval = null;
   }
-  localStorage.removeItem(SB_SESSION_KEY);
+  saveSbSession(null);
   document.getElementById('sb-cloud-list').innerHTML = '<div class="help-text">Faça login para visualizar e sincronizar propostas na nuvem.</div>';
   sbMsg('Você saiu da sua conta.', false);
   updateSbUI();
@@ -2600,15 +2720,10 @@ async function findExistingCloudProposalId(cfg, session, numero, versao, titulo)
   if (session.user?.id) {
     url += `&user_id=eq.${encodeURIComponent(session.user.id)}`;
   }
-  const res = await fetch(url, {
-    headers: {
-      'apikey': cfg.key,
-      'Authorization': `Bearer ${session.access_token}`
-    }
+  const { res, data: rows } = await sbFetchWithAuth(url, {
+    headers: { 'apikey': cfg.key }
   });
-  if (!res.ok) return null;
-  const rows = await res.json();
-  if (!Array.isArray(rows) || !rows.length) return null;
+  if (!res || !res.ok || !Array.isArray(rows) || !rows.length) return null;
   const match = rows.find(r => getProposalIdentityKey(r.numero, r.versao, r.titulo) === targetKey);
   return match ? match.id : null;
 }
@@ -2626,8 +2741,8 @@ async function sbSaveProposal(isAuto = false) {
   }
 
   const cfg = getSbConfig();
-  const session = getSbSession();
-  if (!cfg.url || !cfg.key || !session?.access_token) {
+  const initialSession = getSbSession();
+  if (!cfg.url || !cfg.key || (!initialSession?.access_token && !initialSession?.refresh_token)) {
     if (!isAuto) sbMsg('Salvo localmente. Faça login no Supabase para sincronizar na nuvem.', true);
     setTopSyncBadge('synced', 'Salvo localmente (Supabase off)');
     return;
@@ -2635,6 +2750,14 @@ async function sbSaveProposal(isAuto = false) {
 
   isSavingCloud = true;
   setTopSyncBadge('syncing', 'Supabase: sincronizando...');
+
+  const validSession = await ensureValidSbSession(false);
+  if (!validSession?.access_token) {
+    isSavingCloud = false;
+    sbMsg('Sessão JWT expirada. Faça login novamente no Supabase.', true);
+    setTopSyncBadge('error', 'Supabase: JWT expirado');
+    return;
+  }
 
   const numero = state.proposal.number || '';
   const versao = state.proposal.version || '';
@@ -2650,32 +2773,31 @@ async function sbSaveProposal(isAuto = false) {
 
   try {
     if (!currentCloudId) {
-      currentCloudId = await findExistingCloudProposalId(cfg, session, numero, versao, titulo);
+      currentCloudId = await findExistingCloudProposalId(cfg, validSession, numero, versao, titulo);
     }
 
     let url = `${cfg.url}/rest/v1/propostas`;
     let method = 'POST';
+    const bodyObj = { ...payload };
     if (currentCloudId) {
       url += `?id=eq.${encodeURIComponent(currentCloudId)}`;
       method = 'PATCH';
     } else {
-      payload.user_id = session.user?.id;
+      bodyObj.user_id = validSession.user?.id;
     }
 
-    const res = await fetch(url, {
+    const { res, data } = await sbFetchWithAuth(url, {
       method,
       headers: {
         'apikey': cfg.key,
-        'Authorization': `Bearer ${session.access_token}`,
         'Content-Type': 'application/json',
         'Prefer': 'return=representation'
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(bodyObj)
     });
 
-    const data = await res.json();
-    if (!res.ok) {
-      sbMsg(data.message || 'Erro ao salvar na nuvem.', true);
+    if (!res || !res.ok) {
+      sbMsg(data?.message || 'Erro ao salvar na nuvem.', true);
       setTopSyncBadge('error', 'Supabase: erro ao sincronizar');
       return;
     }
@@ -2697,24 +2819,22 @@ async function sbListProposals() {
   const cfg = getSbConfig();
   const session = getSbSession();
   const listEl = document.getElementById('sb-cloud-list');
-  if (!cfg.url || !cfg.key || !session?.access_token) return;
+  if (!cfg.url || !cfg.key || (!session?.access_token && !session?.refresh_token)) return;
 
   try {
-    const res = await fetch(`${cfg.url}/rest/v1/propostas?select=id,numero,versao,contratante,titulo,updated_at,dados&order=updated_at.desc`, {
-      headers: {
-        'apikey': cfg.key,
-        'Authorization': `Bearer ${session.access_token}`
-      }
-    });
-    const rows = await res.json();
-    if (!res.ok) return sbMsg(rows.message || 'Erro ao listar propostas.', true);
+    const { res, data: rows } = await sbFetchWithAuth(
+      `${cfg.url}/rest/v1/propostas?select=id,numero,versao,contratante,titulo,updated_at,dados&order=updated_at.desc`,
+      { headers: { 'apikey': cfg.key } }
+    );
+    if (!res || !res.ok) {
+      return sbMsg(rows?.message || 'Erro ao listar propostas.', true);
+    }
 
-    if (!rows.length) {
+    if (!Array.isArray(rows) || !rows.length) {
       listEl.innerHTML = '<div class="help-text">Nenhuma proposta salva na nuvem ainda.</div>';
       return;
     }
 
-    // Deduplica visualmente por chave de identidade mantendo o mais recente
     const seenKeys = new Set();
     const uniqueRows = rows.filter(r => {
       const k = getProposalIdentityKey(r.numero, r.versao, r.titulo);
@@ -2723,7 +2843,6 @@ async function sbListProposals() {
       return true;
     });
 
-    // Vincula automaticamente ao registro existente caso ainda não tenha currentCloudId
     const currentKey = getProposalIdentityKey(state.proposal.number, state.proposal.version, state.proposal.title);
     const matched = uniqueRows.find(r => getProposalIdentityKey(r.numero, r.versao, r.titulo) === currentKey);
     if (matched && !currentCloudId) {
@@ -2763,16 +2882,12 @@ function sbLoadProposal(idx) {
 async function sbDeleteProposal(id) {
   if (!confirm('Excluir esta proposta da nuvem?')) return;
   const cfg = getSbConfig();
-  const session = getSbSession();
   try {
-    const res = await fetch(`${cfg.url}/rest/v1/propostas?id=eq.${encodeURIComponent(id)}`, {
+    const { res } = await sbFetchWithAuth(`${cfg.url}/rest/v1/propostas?id=eq.${encodeURIComponent(id)}`, {
       method: 'DELETE',
-      headers: {
-        'apikey': cfg.key,
-        'Authorization': `Bearer ${session.access_token}`
-      }
+      headers: { 'apikey': cfg.key }
     });
-    if (!res.ok) return sbMsg('Erro ao excluir proposta.', true);
+    if (!res || !res.ok) return sbMsg('Erro ao excluir proposta.', true);
     if (currentCloudId === id) {
       currentCloudId = null;
       saveLocalAutosave();
@@ -2784,7 +2899,7 @@ async function sbDeleteProposal(id) {
   }
 }
 
-function initUI() {
+async function initUI() {
   syncInputsFromState();
   attachBindings();
   renderPartyExtraFields();
@@ -2795,7 +2910,8 @@ function initUI() {
   render();
   const session = getSbSession();
   const cfg = getSbConfig();
-  if (session?.access_token && cfg.url && cfg.key) {
+  if ((session?.access_token || session?.refresh_token) && cfg.url && cfg.key) {
+    await ensureValidSbSession(false);
     sbListProposals();
   }
 }
